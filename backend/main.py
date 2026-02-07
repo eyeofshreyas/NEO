@@ -15,11 +15,10 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.dependencies import init_dependencies, get_system_monitor, get_aria_core
-from backend.routers import chat, voice, music, system, notion, general, dashboard, websocket
-
 from aria.logger import setup_logger
-
 logger = setup_logger(__name__)
+
+from backend.routers import chat, voice, music, system, notion, general_new, dashboard, websocket
 
 # Background Tasks
 async def background_scheduler():
@@ -93,12 +92,11 @@ app.add_middleware(
 )
 
 # Include Routers
-app.include_router(general.router)
+app.include_router(general_new.router)
 app.include_router(chat.router)
 app.include_router(voice.router)
 app.include_router(music.router)
 app.include_router(system.router)
-app.include_router(notion.router)
 app.include_router(notion.router)
 app.include_router(dashboard.router)
 app.include_router(websocket.router)

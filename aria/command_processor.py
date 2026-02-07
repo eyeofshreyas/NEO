@@ -18,6 +18,7 @@ from .safety.action_guard import ActionGuard
 from .executor.desktop_executor import DesktopExecutor
 from .brains.learning_manager import LearningManager
 from .brains.shopping_agent import ShoppingAgent
+from .brains.agent_browser import AgentBrowser
 
 from .intent_dispatcher import IntentDispatcher
 from .logger import setup_logger
@@ -55,10 +56,14 @@ class CommandProcessor:
         self.guard = ActionGuard()
         self.executor = DesktopExecutor()
         self.learning_manager = LearningManager()
+        self.executor = DesktopExecutor()
+        self.learning_manager = LearningManager()
         self.shopping_agent = ShoppingAgent(self.brain, self.executor)
-
+        self.agent_browser = AgentBrowser()
         
         self.wake_word = "aria"
+        self.wake_word_listener = None # Injected later
+        
         self.last_ui_action = None
         self.last_search_context = None # Store search results for follow-up questions
         self.last_intent_info = None # Store last executed intent for context corrections
@@ -77,6 +82,9 @@ class CommandProcessor:
         # Initialize Handlers
         self.music_handler = MusicHandler(self.tts_manager, self.music_manager)
         self.system_handler = SystemHandler(self.tts_manager, self.system_control, self.clipboard_screenshot, self.system_monitor)
+        
+    def set_wake_word_listener(self, listener):
+        self.wake_word_listener = listener
         self.email_handler = EmailHandler(self.tts_manager, self.email_manager, self.brain)
         self.weather_handler = WeatherHandler(self.tts_manager, self.weather_manager, self.brain)
         self.file_handler = FileHandler(self.tts_manager, self.file_manager, self.automator, self.brain)
@@ -142,6 +150,12 @@ class CommandProcessor:
         
         # Shopping
         self.dispatcher.register_handler("shopping_task", self.handle_shopping_task)
+        
+        # General Browser Agent (Agentic Queries)
+        self.dispatcher.register_handler("browser_task", self.handle_browser_task)
+        
+        # Vision
+        self.dispatcher.register_handler("screen_query", self.handle_screen_query)
 
     def _run_async_safely(self, coro):
         """Runs a coroutine safely, regardless of whether there is a running loop."""
@@ -307,12 +321,20 @@ class CommandProcessor:
             return "Please specify what to search for."
         return f"Searching for {query}."
 
-    def handle_web_open(self, text: str, intent: str, parameters: dict) -> str:
+    async def handle_web_open(self, text: str, intent: str, parameters: dict) -> str:
         url = parameters.get("url")
         name = parameters.get("name", url)
         if url:
             self.tts_manager.speak(self._get_random_response("web_open", name))
-            self.safe_open_url(url)
+            
+            # Use Integrated Browser via DesktopExecutor
+            plan = {
+                "actions": [
+                    {"action": "browser_open", "params": {"url": url}}
+                ]
+            }
+            # Execute plan (this method is async now)
+            await self.executor.execute_plan(plan)
             return f"Opening {name}."
         return "No URL provided."
 
@@ -401,41 +423,122 @@ class CommandProcessor:
             return f"Error: {e}"
 
 
-    async def handle_shopping_task(self, text: str, intent: str, parameters: dict) -> str:
-        """Handles shopping requests via ShoppingAgent."""
-        product_query = text.replace("buy", "").replace("search for", "").replace("price of", "").replace("shop for", "").strip()
+    async def handle_browser_task(self, text: str, intent: str, parameters: dict) -> str:
+        """Handles generic agentic browser tasks (Go to X, Login, fill form, etc)."""
+        # Clean up trigger phrases to get the core instruction
+        task = text.replace("use browser to", "").replace("using browser", "").replace("agent", "").strip()
         
-        self.tts_manager.speak(f"Shopping for {product_query}. I'll open some tabs for you to see.")
+        # If the user just said "go to example.com", 'task' is already specific enough.
+        # But if they said "browse reddit", we let the agent figure it out.
         
-        # Define progress callback
-        async def on_progress(data):
-            # Send UI update
+        self.tts_manager.speak(f"On it. Sending my browser agent to {task}.")
+        
+        try:
+            # Send initial UI update
             if self.connection_manager:
                 await self.connection_manager.broadcast({
-                    "type": "shopping_status", 
-                    "data": data 
+                    "type": "browser_agent_start", 
+                    "data": {"query": task} 
                 })
-            # Also speak major updates? Maybe too chatty.
-            msg = data.get("message", "")
-            if "Found" in msg or "Comparing" in msg:
-                 self.tts_manager.speak(msg, print_text=False)
 
-        # Run Shopping Agent
-        try:
-            report = await self.shopping_agent.shop_for(product_query, on_progress)
+            # Define callback for streaming status updates to UI
+            async def status_update(msg: str):
+                if self.connection_manager:
+                    await self.connection_manager.broadcast({
+                        "type": "agent_status", 
+                        "data": msg
+                    })
+
+            # Run AgentBrowser with the raw instruction
+            # Unlike shopping, we don't inject a prompt template. We trust the agent.
+            if self.wake_word_listener:
+                self.wake_word_listener.pause()
             
-            # Send Final Report to UI (Reuse search_results card or new type)
+            result = await self.agent_browser.run_task(task, status_callback=status_update)
+            
+            # Send Final Report to UI
             self.last_ui_action = {
                 "type": "markdown_report", 
-                "data": {"title": f"Shopping Report: {product_query}", "content": report}
+                "data": {"title": f"Agent Task: {task}", "content": result}
             }
             
-            self.tts_manager.speak("I've finished the comparison. Check the report.")
-            return report
+            self.tts_manager.speak("I've finished the browser task.")
+            
+            # Critical: Wait for speech to finish before opening the mic
+            self.tts_manager.wait_until_done()
+            
+            if self.wake_word_listener:
+                self.wake_word_listener.resume()
+                
+            return result
+            
+        except Exception as e:
+            logger.error(f"Browser Task Failed: {e}")
+            self.tts_manager.speak("Something went wrong with the browser agent.")
+            
+            self.tts_manager.wait_until_done()
+            
+            if self.wake_word_listener:
+                self.wake_word_listener.resume()
+                
+            return f"Error: {e}"
+
+    async def handle_shopping_task(self, text: str, intent: str, parameters: dict) -> str:
+        """Handles shopping requests via AgentBrowser (browser-use)."""
+        product_query = text.replace("buy", "").replace("search for", "").replace("price of", "").replace("shop for", "").strip()
+        
+        self.tts_manager.speak(f"Okay, I'm using my browser agent to find the best options for {product_query}. This might take a moment as I browse.")
+        
+        try:
+            # Construct a clear task for the agent
+            task = f"Go to Google, search for '{product_query}', click on the best result (like Amazon or a major retailer), and tell me the price. IMPORTANT: If you cannot find the price immediately, SCROLL DOWN or use your vision capabilities to find it. Do not guess."
+            
+            # Send initial UI update
+            if self.connection_manager:
+                await self.connection_manager.broadcast({
+                    "type": "browser_agent_start", 
+                    "data": {"query": product_query} 
+                })
+
+            # Define callback for streaming status updates to UI
+            async def status_update(msg: str):
+                if self.connection_manager:
+                    await self.connection_manager.broadcast({
+                        "type": "agent_status", 
+                        "data": msg
+                    })
+
+            # Run AgentBrowser with status callback
+            if self.wake_word_listener:
+                self.wake_word_listener.pause()
+                
+            result = await self.agent_browser.run_task(task, status_callback=status_update)
+            
+            # Send Final Report to UI
+            self.last_ui_action = {
+                "type": "markdown_report", 
+                "data": {"title": f"Agent Report: {product_query}", "content": result}
+            }
+            
+            
+            self.tts_manager.speak("I've finished browsing. Here is what I found.")
+            
+            self.tts_manager.wait_until_done()
+            
+            if self.wake_word_listener:
+                self.wake_word_listener.resume()
+                
+            return result
             
         except Exception as e:
             logger.error(f"Shopping Task Failed: {e}")
             self.tts_manager.speak("Something went wrong while shopping.")
+            
+            self.tts_manager.wait_until_done()
+            
+            if self.wake_word_listener:
+                self.wake_word_listener.resume()
+                
             return f"Error: {e}"
 
     async def handle_screen_query(self, text: str, intent: str, parameters: dict) -> str:
@@ -447,7 +550,7 @@ class CommandProcessor:
             if not self.executor.vision:
                 return "I'm sorry, my vision system is not initialized."
                 
-            screenshot = self.executor.vision.capture_screen()
+            screenshot = self.executor.vision.capture_screen_base64()
             
             # 2. Analyze
             if not screenshot:
@@ -457,7 +560,7 @@ class CommandProcessor:
             # Otherwise default to describe.
             prompt = text if len(text) > 10 else "Describe what is currently visible on my screen in detail."
             
-            response = self.brain.analyze_image(screenshot, prompt)
+            response = self.brain.ask_vision(user_input=prompt, image_base64=screenshot)
             
             # 3. Output
             self.tts_manager.speak("Here is what I see.")

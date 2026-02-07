@@ -11,6 +11,7 @@ from aria.executor.linux_adapter import LinuxAdapter
 from aria.executor.error_types import ActionFailedError, AppNotFoundError, TimeoutError
 from aria.vision.vision_manager import VisionManager
 from aria.executor.state_monitor import DesktopStateMonitor
+from aria.browser.browser_manager import BrowserManager
 import time
 
 from aria.logger import setup_desktop_logger
@@ -49,6 +50,7 @@ class DesktopExecutor:
             logger.error(f"Failed to init DesktopStateMonitor: {e}")
             self.state_monitor = None
             
+        self.browser = BrowserManager()
         logger.info(f"DesktopExecutor initialized for {self.os_type}")
 
     def _get_adapter(self):
@@ -104,12 +106,13 @@ class DesktopExecutor:
         # Determine if action is safe to retry
         # Typing and clicking are generally safe to retry if they fail immediately
         # Opening apps might effectively be idempotent
-        is_retriable = action_name in ["open_app", "click", "wait", "type"]
+        # Browser actions are generally retriable
+        is_retriable = action_name in ["open_app", "click", "wait", "type", "browser_click_text", "browser_type", "browser_navigate"]
         retries = self.MAX_RETRIES if is_retriable else 0
 
         for attempt in range(retries + 1):
             try:
-                success = self._execute_action_impl(action_name, params)
+                success = await self._execute_action_impl(action_name, params)
                 if success:
                     return ExecutionResult(status="success", step_index=index, action=action_name)
                 else:
@@ -131,7 +134,7 @@ class DesktopExecutor:
 
         return ExecutionResult(status="failed", step_index=index, action=action_name, message=last_error)
 
-    def _execute_action_impl(self, action_name: str, params: dict) -> bool:
+    async def _execute_action_impl(self, action_name: str, params: dict) -> bool:
         """Internal synchronous execution of the adapter action."""
         try:
             if action_name == "open_app":
@@ -194,11 +197,45 @@ class DesktopExecutor:
                 
                 # Call Brain (Lazy import to avoid circular dep)
                 from aria.brain import AriaBrain
-                brain = AriaBrain() # This might re-init, but it's lightweight due to lazy loading
+                brain = AriaBrain() 
                 
                 response = brain.ask_vision(prompt, img_b64)
                 logger.info(f"Screen Analysis: {response}")
-                return response # Return the string answer
+                return response
+
+            # --- BROWSER ACTIONS ---
+            elif action_name == "browser_open":
+                url = params.get("url")
+                return await self.browser.navigate(url)
+            elif action_name == "browser_click":
+                text = params.get("text")
+                return await self.browser.click_element(text)
+            elif action_name == "browser_type":
+                text = params.get("text")
+                selector = params.get("selector") # Optional
+                return await self.browser.type_text(text, selector)
+            elif action_name == "browser_scroll":
+                direction = params.get("direction", "down")
+                return await self.browser.scroll(direction)
+            elif action_name == "browser_read":
+                return await self.browser.get_page_text()
+            elif action_name == "browser_analyze":
+                prompt = params.get("prompt", "What is on this web page?")
+                logger.info(f"Analyzing browser with AI: {prompt}")
+                
+                # Capture BROWSER screenshot
+                img_b64 = await self.browser.capture_screenshot()
+                if not img_b64:
+                    raise ActionFailedError("Failed to capture browser screenshot")
+                
+                # Call Brain
+                from aria.brain import AriaBrain
+                brain = AriaBrain()
+                
+                response = brain.ask_vision(prompt, img_b64)
+                logger.info(f"Browser Analysis: {response}")
+                return response
+                
             else:
                 logger.warning(f"Unknown action: {action_name}")
                 raise ActionFailedError(f"Unknown action: {action_name}")

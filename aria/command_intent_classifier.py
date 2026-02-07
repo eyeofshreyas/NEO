@@ -103,6 +103,7 @@ class CommandIntentClassifier:
         # Desktop Automation (Complex/Multi-step)
         "desktop_task": "Perform complex desktop automation (open app, type, click, read screen, multi-step)",
         "shopping_task": "Shop for products, compare prices, find deals",
+        "browser_task": "Agentic browsing: Go to websites, perform actions, login, fill forms, extensive research",
         "screen_query": "Describe the screen, read text on screen, or answer questions about what is visible"
     }
 
@@ -142,6 +143,16 @@ class CommandIntentClassifier:
         "empty recycle bin": "recycle_bin_empty",
         "check battery": "battery_check",
         "battery status": "battery_check",
+        
+        # Screen Query Fast Paths
+        "define screen": "screen_query",
+        "describe screen": "screen_query",
+        "analyze screen": "screen_query",
+        "read screen": "screen_query",
+        "what is on screen": "screen_query",
+        "what is on my screen": "screen_query",
+        "read text": "screen_query",
+        "vision": "screen_query",
         
         # WiFi & Bluetooth
         "wifi_on": "Enable WiFi (Admin)",
@@ -338,7 +349,9 @@ class CommandIntentClassifier:
                 }]
 
         # Shopping Fast Path
-        if any(x in clean_text for x in ["buy ", "purchase ", "price of ", "shop for ", "how much is ", "cost of ", "deal on "]):
+        # Shopping Fast Path
+        # Removed "price of", "how much is", "cost of" to prevent hijacking informational queries (like stock prices)
+        if any(x in clean_text for x in ["buy ", "purchase ", "shop for ", "deal on "]):
             logger.info(f"REGEX PATH TRIGGERED: shopping_task -> {user_text}")
             return [{"intent": "shopping_task", "confidence": 0.95, "parameters": {}}]
 
@@ -481,10 +494,25 @@ CLASSIFICATION RULES:
 2. If the command is a general question or conversation (e.g., "tell me a joke", "who are you", "write code"), use "general_chat".
 3. Extract relevant parameters into the "parameters" object.
 4. **Distinguish between "file_search" and "web_search":**
-   - "search for [filename]" or "find [file]" -> "file_search" (Local files)
-   - "search for [topic]", "google [topic]", "who is [person]" -> "web_search" (Internet)
-   - **CRITICAL:** If the user asks a question that requires REAL-TIME or EXTERNAL knowledge (e.g., "price of bitcoin", "who won the game", "latest news"), use "web_search", NOT "general_chat".
-5. **Distinguish between "app_open" and "web_open":**
+   - **DEFAULT RULE**: Generic "search for [X]" or "find [X]" -> **"web_search"** (unless "file" is explicitly mentioned).
+   - **"file_search" TRIGGERS**: ONLY use if user says:
+     - "search for **file**..."
+     - "find **document**..."
+     - "search **on my computer**..."
+     - "search for ...**.txt / .pdf / .py**" (file extension)
+     - "find [X] in [location]" (e.g., "find budget in documents")
+   - **"web_search" TRIGGERS**:
+     - "search for [topic]" (e.g., "search for cat", "search for nvidia stock")
+     - "google [topic]"
+     - "who is [person]", "what is [thing]"
+     - "check updates", "latest news"
+
+5. **Distinguish between "browser_task" (Agentic) and "web_search" (Info):**
+   - **"web_search"**: Use for simple info retrieval, facts, or definitions.
+   - **"browser_task"**: Use for "agentic queries" where the agent needs to "browse", "go to", "navigate", "login", or perform a multi-step web action.
+   - Triggers for `browser_task`: "browse reddit", "go to amazon AND...", "login to gmail", "check my flights", "research deep dive on...".
+
+6. **Distinguish between "app_open" and "web_open":**
    - "open [app name]" (e.g., "open calculator", "open spotify") -> "app_open"
    - "open [website]" (e.g., "open youtube", "open google.com") -> "web_open"
    - If ambiguous (e.g., "open spotify"), prefer "app_open".
@@ -509,11 +537,16 @@ EXAMPLES:
 - "what's the weather in London" -> intent: "weather_check", parameters: {{"city": "London"}}
 - "what do I have on Friday?" -> intent: "calendar_query", parameters: {{"target_date": "2023-10-27", "query_type": "events", "time_scope": "all_day"}}
 - "when am I free tomorrow morning?" -> intent: "calendar_query", parameters: {{"target_date": "2023-10-28", "query_type": "free_time", "time_scope": "morning"}}
+- "search for cat" -> intent: "web_search", parameters: {{"query": "cat"}}
+- "find the budget report file" -> intent: "file_search", parameters: {{"pattern": "budget report", "location": "root"}}
 - "search for aria_logo.png" -> intent: "file_search", parameters: {{"pattern": "aria_logo.png", "location": "root"}}
-- "find the budget report" -> intent: "file_search", parameters: {{"pattern": "budget report", "location": "documents"}}
+- "find my resume in documents" -> intent: "file_search", parameters: {{"pattern": "resume", "location": "documents"}}
 - "search for python tutorials" -> intent: "web_search", parameters: {{"query": "python tutorials"}}
 - "what is the price of bitcoin" -> intent: "web_search", parameters: {{"query": "price of bitcoin"}}
 - "who won the super bowl" -> intent: "web_search", parameters: {{"query": "who won the super bowl"}}
+- "browse reddit for funny memes" -> intent: "browser_task", parameters: {{"instruction": "browse reddit for funny memes"}}
+- "go to hackernews and read the top story" -> intent: "browser_task", parameters: {{"instruction": "go to hackernews and read the top story"}}
+- "research deep dive on quantum computing" -> intent: "browser_task", parameters: {{"instruction": "research deep dive on quantum computing"}}
 - "open spotify" -> intent: "app_open", parameters: {{"app_name": "Spotify"}}
 - "open youtube" -> intent: "web_open", parameters: {{"url": "https://youtube.com", "name": "YouTube"}}
 - "play some jazz" -> intent: "music_play", parameters: {{"song": "jazz"}}

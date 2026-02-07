@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     USER_NAME: str = "User"
     WAKE_WORD: str = "aria"
     
+    # AI Models
+    LOCAL_VISION_MODEL: str = "qwen2.5vl:3b"
+    
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_DIR_NAME: str = "logs"
@@ -48,7 +51,7 @@ class Settings(BaseSettings):
 
     # Environment loading
     model_config = SettingsConfigDict(
-        env_file=".env", 
+        env_file=os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"), 
         env_file_encoding="utf-8",
         extra="ignore"
     )

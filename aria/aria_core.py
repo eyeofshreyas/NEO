@@ -106,9 +106,13 @@ class AriaCore:
         # Initialize Wake Word Listener
         self.wake_word_listener = WakeWordListener(
             on_wake_word_detected=self._on_wake_word,
-            on_command_detected=self._on_voice_command
+            on_command_detected=self._on_voice_command,
+            tts_manager=self.tts_manager
         )
         self.wake_word_listener.start()
+        
+        # Inject listener into processor for pause/resume control
+        self.command_processor.set_wake_word_listener(self.wake_word_listener)
 
         self.check_microphones()
         

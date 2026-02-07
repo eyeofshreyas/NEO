@@ -90,7 +90,7 @@ class ShoppingAgent:
         
         results = await asyncio.gather(*futures)
         scraped_data = [r for r in results if r]
-        
+            
         if not scraped_data:
             await report("scrape", "failed", "Could not extract price data.")
             return "I checked the sites, but couldn't auto-extract pricing."

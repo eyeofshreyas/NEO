@@ -1,6 +1,9 @@
+import logging
 import sys
 import os
 import time
+
+logging.basicConfig(level=logging.INFO)
 
 # Add project root to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -8,24 +11,24 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from aria.vision.vision_manager import VisionManager
 from aria.brain import AriaBrain
 
-def test_paddle():
+def test_ocr():
     print("[-] Initializing VisionManager...")
     vm = VisionManager()
     
-    if vm.use_paddle:
-        print("[+] PaddleOCR is ENABLED and initialized.")
+    if hasattr(vm, 'use_paddle') and vm.use_paddle:
+        print("[+] PaddleOCR is ENABLED (Unexpected for Phase 2).")
     else:
-        print("[!] PaddleOCR failed to initialize. Using Tesseract.")
+        print("[+] Using Tesseract (Phase 2 Standard).")
         
     print("[-] Testing OCR (Find 'File')...")
     coords = vm.find_text("File")
     if coords:
         print(f"[+] Found 'File' at {coords}")
     else:
-        print("[-] 'File' not found on screen (this might be normal if not visible).")
+        print("[-] 'File' not found on screen.")
 
 def test_vision_llm():
-    print("\n[-] Testing Llama 3.2 Vision (Local VLM)...")
+    print("\n[-] Testing Local Vision Model (Qwen 2.5 VL)...")
     brain = AriaBrain()
     vm = VisionManager()
     
@@ -33,14 +36,15 @@ def test_vision_llm():
     img_b64 = vm.capture_screen_base64()
     
     print("[-] Asking AI to describe screen...")
-    response = brain.ask_vision("Describe what you see on this screen in one sentence.", img_b64, model_name="llama3.2-vision")
+    # Use "local-vision" to trigger the config lookup
+    response = brain.ask_vision("Describe what you see on this screen in one sentence.", img_b64, model_name="local-vision")
     
     print(f"\n[AI Response]: {response}")
 
 if __name__ == "__main__":
-    print("=== ARIA VISION UPGRADE VERIFICATION ===")
+    print("=== ARIA PHASE 2 VERIFICATION ===")
     try:
-        test_paddle()
+        test_ocr()
         test_vision_llm()
     except Exception as e:
         print(f"\n[ERROR] Test failed: {e}")

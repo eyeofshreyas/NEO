@@ -1,6 +1,7 @@
 
 import json
 import logging
+import os
 from typing import Dict, Any, List
 import ollama
 from aria.executor.state_monitor import DesktopStateMonitor
@@ -13,98 +14,39 @@ class PlannerBrain:
     executable desktop automation plans using Llama 3.2.
     """
     
-    SYSTEM_PROMPT = """You are Aria's Planner Brain, an expert desktop automation agent.
-Your goal is to convert user requests into a structured JSON plan using a specific action vocabulary.
-
-**Allowed Actions:**
-1. open_app(name: str): Launch an application (e.g., "notepad", "chrome").
-2. close_app(name: str): Close an application.
-3. type(text: str): Type text at the current cursor position.
-4. press(key: str): Press a keyboard key (e.g., "enter", "tab", "ctrl+c").
-5. wait(seconds: float): Pause execution.
-6. click(x: int, y: int): Click at coordinates.
-7. read_screen(): Read text from the screen.
-8. click_text(text: str): Click on the specified text on the screen.
-9. wait_for_text(text: str, timeout: float): Wait for text to appear (default timeout 10s).
-10. focus_window(title: str): Bring a window to the foreground (e.g., "notepad").
-
-**Rules:**
-- Output MUST be valid JSON.
-- The root object must contain an "actions" list.
-- Each action object must have "action" and "params".
-- Do NOT include markdown code blocks (```json ... ```). Just the raw JSON.
-- If you cannot fulfill the request, output an empty actions list.
-- Do not make up actions not in the list.
-- **NO PLACEHOLDERS**: Do NOT use text like "[Name]" or "[Insert Text]". You MUST extracting the EXACT text from the user's request.
-- **Context Awareness**: You will be provided with the "Current Active Window". If the user asks to type/click in an app that is ALREADY the active window, DO NOT generate an "open_app" action. **EXCEPTION:** For WhatsApp/Discord commands, ALWAYS generate `open_app` to be safe.
-- **Robustness**: For typing reliability, ALWAYS sequence `open_app` -> `wait` -> `focus_window`. Do not trust `open_app` alone to keep focus.
-
-**Messaging/WhatsApp/Discord Best Practice:**
-To send a message reliably:
-1. `open_app` (name="whatsapp").
-2. `wait` (seconds=4.0) to let it load.
-3. `focus_window` (title="WhatsApp") to ensuring it receives keys.
-4. `press` (key="ctrl+f") to search.
-5. Type name -> Enter -> Message -> Enter.
-To send a message reliably:
-1. Open/Focus the app.
-2. Search for the person (usually Ctrl+F or clicking search).
-3. Type the **EXACT NAME** only.
-4. Press 'Enter' or 'Down' and 'Enter' to select the chat.
-5. Type the message.
-6. Press 'Enter' to send.
-
-**Example 1:**
-Request: "Open Notepad and type hello"
-Response:
-{
-  "actions": [
-    {"action": "open_app", "params": {"name": "notepad"}},
-    {"action": "wait", "params": {"seconds": 2.0}},
-    {"action": "type", "params": {"text": "hello"}} 
-  ]
-}
-
-**Example 2 (WhatsApp/Messaging):**
-Request: "Open WhatsApp and send message to Shreyas saying hello"
-Response:
-{
-  "actions": [
-    {"action": "open_app", "params": {"name": "whatsapp"}},
-    {"action": "wait", "params": {"seconds": 4.0}},
-    {"action": "focus_window", "params": {"title": "WhatsApp"}},
-    {"action": "wait", "params": {"seconds": 1.0}},
-    {"action": "press", "params": {"key": "ctrl+f"}}, 
-    {"action": "wait", "params": {"seconds": 0.5}},
-    {"action": "type", "params": {"text": "Shreyas"}},
-    {"action": "wait", "params": {"seconds": 1.0}},
-    {"action": "press", "params": {"key": "enter"}},
-    {"action": "wait", "params": {"seconds": 0.5}},
-    {"action": "type", "params": {"text": "hello"}},
-    {"action": "press", "params": {"key": "enter"}}
-  ]
-}
-
-**Example 3:**
-Request: "Type 'I see you'"
-Response:
-{
-  "actions": [
-    {"action": "type", "params": {"text": "I see you"}}
-  ]
-}
-
-}"""
+    # Valid keys allowed in the prompt
+    ALLOWED_KEYS = ["open_app", "close_app", "type", "press", "wait", "click", "read_screen", "analyze_screen", "browser_open", "browser_click", "browser_type", "browser_analyze"]
 
     def __init__(self, model_name: str = "llama3.2"):
         self.model_name = model_name
         self.last_request = None # Track for learning
+        self.system_prompt = self._load_system_prompt()
+        
         from .learning_manager import LearningManager
         self.learning_manager = LearningManager()
         try:
             self.state_monitor = DesktopStateMonitor()
         except:
             self.state_monitor = None
+
+    def _load_system_prompt(self) -> str:
+        """Loads the system prompt from the file."""
+        prompt_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "aria_system_prompt_v2.md")
+        # Fallback to absolute path just in case
+        if not os.path.exists(prompt_path):
+             prompt_path = r"d:\CODEING\PROJECTS\ARIA\aria_system_prompt_v2.md"
+             
+        try:
+            if os.path.exists(prompt_path):
+                with open(prompt_path, "r", encoding="utf-8") as f:
+                    logger.info(f"Loaded system prompt from {prompt_path}")
+                    return f.read()
+            else:
+                logger.warning(f"System prompt file not found at {prompt_path}, using default.")
+        except Exception as e:
+            logger.error(f"Error reading system prompt file: {e}")
+            
+        return """You are Aria's Planner Brain. Output JSON actions.""" # Fallback minimal prompt
 
     async def generate_plan(self, user_request: str) -> Dict[str, Any]:
         """
@@ -129,7 +71,12 @@ Response:
         logger.info(f"Planner Context: {context_prompt}")
         
         # Inject context at the very end of the system prompt for maximum attention
-        full_system_prompt = f"""{self.SYSTEM_PROMPT}
+        full_system_prompt = f"""{self.system_prompt}
+
+**Browser Instructions:**
+- Use `browser_open` for ANY website request (e.g. "Google something", "Open YouTube").
+- Use `browser_analyze` if values are visual or hard to scrape.
+
 
 **CURRENT CONTEXT:**
 {context_prompt}

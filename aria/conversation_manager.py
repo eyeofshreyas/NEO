@@ -20,7 +20,7 @@ class ConversationManager:
     
     def _ensure_connection(self):
         """Establish MongoDB connection if not already connected."""
-        if self.client and self.db:
+        if self.client is not None and self.db is not None:
             return True
             
         try:

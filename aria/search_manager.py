@@ -16,7 +16,8 @@ class SearchManager:
         Searches Tavily for the query and returns a formatted string of results.
         """
         if not self.client:
-            return "Error: TAVILY_API_KEY is missing. Please add it to your environment variables."
+            logging.error("TAVILY_API_KEY is missing. Please add it to your environment variables.")
+            return []
 
         try:
             print(f"DEBUG: Tavily searching: {query}")

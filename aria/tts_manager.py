@@ -22,6 +22,8 @@ class TTSManager:
         self.on_speak = on_speak
         self.tts_enabled = True
         self.tts_queue = queue.Queue()
+        self.active_tasks = 0 # Track active processing (generation + playback)
+        self._lock = threading.Lock()
         
         # Start TTS worker thread
         self.interrupted_flag = False
@@ -216,6 +218,9 @@ class TTSManager:
                 logger.error(f"Audio playback error: {e}")
             finally:
                 self.tts_queue.task_done()
+                with self._lock:
+                    if self.active_tasks > 0:
+                        self.active_tasks -= 1
 
     def _clean_text_for_audio(self, text):
         """Removes Markdown formatting for smoother TTS playback."""
@@ -251,7 +256,20 @@ class TTSManager:
         
         # Add to queue for background playback only if TTS is enabled
         if self.tts_enabled and clean_text:
+            with self._lock:
+                self.active_tasks += 1
             self.tts_queue.put(clean_text)
         else:
             # print(f"TTS: Not adding to queue. Enabled: {self.tts_enabled}, Text: {bool(clean_text)}")
             pass
+
+    @property
+    def is_speaking(self):
+        """Check if TTS is currently generating or playing audio."""
+        with self._lock:
+            return self.active_tasks > 0
+
+    def wait_until_done(self):
+        """Blocks until speaking is completely finished."""
+        while self.is_speaking:
+            time.sleep(0.1)

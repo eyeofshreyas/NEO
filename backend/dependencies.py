@@ -40,7 +40,6 @@ def init_dependencies():
     # Let's reorder everything properly.
     
     conversation_mgr = ConversationManager()
-    conversation_mgr = ConversationManager()
     notification_mgr = NotificationManager(conversation_manager=conversation_mgr)
     connection_mgr = ConnectionManager()
 

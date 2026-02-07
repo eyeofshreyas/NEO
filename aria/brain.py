@@ -198,8 +198,8 @@ class AriaBrain:
         elif model_name == "local" or model_name == "ollama":
              llm = self.llm_ollama
         
-        # Dynamic Local Model Support (e.g. llama3.2-vision, qwen2.5-vl)
-        elif "vision" in model_name or "llama" in model_name or "qwen" in model_name:
+        # Dynamic Local Model Support (e.g. llama3.2-vision, qwen2.5-vl, moondream)
+        elif any(x in model_name for x in ["vision", "llama", "qwen", "moondream"]):
              try:
                 from langchain_ollama import ChatOllama
                 return ChatOllama(model=model_name, base_url=self.ollama_base_url, temperature=0.3)
@@ -389,13 +389,29 @@ CORE INSTRUCTIONS:
     def ask_vision(self, user_input: str, image_base64: str, model_name: str = "local-vision") -> str:
         """
         Asks the AI to analyze an image (Base64).
-        Prioritizes Local VLM (Llama 3.2 Vision / Moondream).
+        Prioritizes Local VLM (configured in settings).
         """
-        # Determine model
-        llm = self.llm_ollama # Default to local
-        if model_name != "local-vision":
-             llm = self.get_llm(model_name)
+        from aria.config import settings
         
+        # Determine model
+        target_model = model_name
+        if model_name == "local-vision":
+             target_model = settings.LOCAL_VISION_MODEL
+        
+        # We construct the LLM here to ensure we use the correct model name
+        try:
+            if "gpt" in target_model.lower():
+                from langchain_openai import ChatOpenAI
+                llm = ChatOpenAI(model=target_model, temperature=0.2)
+            elif "claude" in target_model.lower():
+                from langchain_anthropic import ChatAnthropic
+                llm = ChatAnthropic(model=target_model, temperature=0.2)
+            else:
+                from langchain_ollama import ChatOllama
+                llm = ChatOllama(model=target_model, base_url=self.ollama_base_url, temperature=0.2)
+        except Exception as e:
+            return f"Error initializing vision model {target_model}: {e}"
+
         if not llm:
             return "Vision model not available."
 
@@ -419,7 +435,7 @@ CORE INSTRUCTIONS:
             return response.content
             
         except Exception as e:
-            logger.error(f"Vision error: {e}")
+            print(f"Vision error: {e}")
             return f"I couldn't look at that: {e}"
 
     def stream_ask(self, user_input: str, model_name: str = "gpt-4o", conversation_history: list = None, long_term_context: list = None, search_context: str = None):

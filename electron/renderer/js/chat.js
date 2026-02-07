@@ -305,7 +305,6 @@ export function addMessage(text, sender, uiAction = null) {
                     // Format action description
                     let descText = `${action.action}`;
                     if (action.params) {
-                        // Pretty print params
                         const paramsStr = Object.entries(action.params)
                             .map(([k, v]) => `${k}: ${v}`)
                             .join(', ');
@@ -320,7 +319,7 @@ export function addMessage(text, sender, uiAction = null) {
 
                 // Actions
                 const actionsContainer = document.createElement('div');
-                actionsContainer.className = 'email-actions'; // Reuse existing style
+                actionsContainer.className = 'email-actions';
 
                 const cancelBtn = document.createElement('button');
                 cancelBtn.className = 'email-btn email-btn-cancel';
@@ -347,7 +346,6 @@ export function addMessage(text, sender, uiAction = null) {
                     if (data.response) {
                         addMessage(data.response, 'aria', data.ui_action);
                     }
-                    // Could update UI to show "Completed" after specific response
                 };
 
                 actionsContainer.appendChild(cancelBtn);
@@ -361,6 +359,37 @@ export function addMessage(text, sender, uiAction = null) {
                 bubble.appendChild(planCard);
             }
 
+        } else if (uiAction && uiAction.type === 'markdown_report') {
+            // Render Final Agent Report
+            if (uiAction.data) {
+                const reportCard = document.createElement('div');
+                reportCard.className = 'agent-report-card';
+
+                const header = document.createElement('div');
+                header.className = 'agent-report-header';
+                header.innerHTML = `<div>📑</div><div>${uiAction.data.title || 'Agent Report'}</div>`;
+
+                const content = document.createElement('div');
+                content.className = 'agent-report-content markdown-body';
+
+                // Use the same markdown parsing as the bubble
+                let reportHtml = uiAction.data.content;
+                try {
+                    if (window.marked) {
+                        const markedParser = window.marked.parse || window.marked;
+                        reportHtml = markedParser(uiAction.data.content, { breaks: true, gfm: true });
+                    } else {
+                        reportHtml = parseMessageWithCode(uiAction.data.content);
+                    }
+                } catch (e) {
+                    reportHtml = uiAction.data.content;
+                }
+                content.innerHTML = reportHtml;
+
+                reportCard.appendChild(header);
+                reportCard.appendChild(content);
+                bubble.appendChild(reportCard);
+            }
         }
 
     } else {
@@ -595,6 +624,69 @@ export function handleWebSocketMessage(message) {
             card.classList.remove('active');
             const avatar = card.closest('.message').querySelector('.avatar');
             if (avatar) avatar.classList.remove('active');
+        }
+    } else if (message.type === 'browser_agent_start') {
+        const { query } = message.data;
+        // Create a new Agent Progress Card in chat
+        const chatContainer = document.getElementById('chatContainer');
+        const messageWrapper = document.createElement('div');
+        messageWrapper.className = 'message-wrapper';
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message aria';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar active';
+        avatar.innerHTML = '<img src="aria_logo.png" alt="Aria">';
+        messageDiv.appendChild(avatar);
+
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+
+        const card = document.createElement('div');
+        card.className = 'agent-progress-card active';
+        card.innerHTML = `
+            <div class="agent-header">
+                <div class="agent-icon">🌐</div>
+                <div class="agent-title">Browser Agent</div>
+            </div>
+            <div class="agent-task">"${query}"</div>
+            <div class="agent-console">
+                <div class="console-line">Initializing...</div>
+            </div>
+        `;
+
+        bubble.appendChild(card);
+        messageWrapper.appendChild(bubble);
+        messageDiv.appendChild(messageWrapper);
+        chatContainer.appendChild(messageDiv);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
+    } else if (message.type === 'agent_status') {
+        const { type: logType, message: logMsg } = message.data; // type: 'thinking'|'action'|'done'
+
+        // Find latest active agent card
+        const card = document.querySelector('.agent-progress-card.active');
+        if (card) {
+            const consoleDiv = card.querySelector('.agent-console');
+            const line = document.createElement('div');
+            line.className = `console-line ${logType}`;
+
+            // Icon mapping
+            let icon = '';
+            if (logType === 'thinking') icon = '🤔 ';
+            else if (logType === 'action') icon = '⚡ ';
+            else if (logType === 'done') icon = '✅ ';
+            else if (logType === 'error') icon = '❌ ';
+
+            line.textContent = `${icon}${logMsg}`;
+            consoleDiv.appendChild(line);
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+
+            if (logType === 'done' || logType === 'error') {
+                card.classList.remove('active');
+                const avatar = card.closest('.message').querySelector('.avatar');
+                if (avatar) avatar.classList.remove('active');
+            }
         }
     }
 }

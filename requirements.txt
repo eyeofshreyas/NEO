@@ -46,3 +46,4 @@ ultralytics
 uvicorn
 winshell
 yt-dlp
+playwright
