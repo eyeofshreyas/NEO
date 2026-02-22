@@ -12,8 +12,16 @@ try:
     import pyaudio
 except ImportError:
     pyaudio = None
-    
+
+try:
+    from faster_whisper import WhisperModel
+    _WHISPER_AVAILABLE = True
+except ImportError:
+    _WHISPER_AVAILABLE = False
+
 import logging
+import wave
+import tempfile
 import os
 import struct
 import threading
@@ -21,6 +29,27 @@ import time
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Lazy-loaded Whisper model (loaded once on first use)
+# ---------------------------------------------------------------------------
+_whisper_model = None
+
+def _get_whisper_model(model_size: str = "base") -> "WhisperModel | None":
+    """Returns a cached WhisperModel, loading it on first call."""
+    global _whisper_model
+    if not _WHISPER_AVAILABLE:
+        return None
+    if _whisper_model is None:
+        try:
+            logger.info(f"Loading Whisper model '{model_size}' (first use – may take a moment)...")
+            _whisper_model = WhisperModel(model_size, device="cpu", compute_type="int8")
+            logger.info("Whisper model loaded successfully.")
+        except Exception as e:
+            logger.error(f"Failed to load Whisper model: {e}")
+            return None
+    return _whisper_model
+
 
 class WakeWordListener:
     def __init__(self, on_wake_word_detected, on_command_detected=None, tts_manager=None, access_key=None):
@@ -178,37 +207,150 @@ class WakeWordListener:
             self.audio_stream.close()
             self.audio_stream = None
 
-    def _capture_command(self):
-        """Pauses wake word listener and uses SR to capture command."""
-        logger.info("Listening for command...")
-        
-        # Close stream to free mic for SR
-        self._close_audio_stream()
-        
-        r = sr.Recognizer()
-        with sr.Microphone() as source:
-            # Quick adjust for ambient noise
-            r.adjust_for_ambient_noise(source, duration=0.5)
+    def _record_audio(self, timeout: float = 5.0, phrase_limit: float = 10.0) -> bytes | None:
+        """
+        Records audio from the microphone using PyAudio directly.
+        Returns raw PCM bytes (16-bit mono 16kHz) or None on failure.
+        """
+        if not self.pa:
+            logger.error("PyAudio not initialized, cannot record.")
+            return None
+
+        RATE = 16000
+        CHUNK = 1024
+        FORMAT = pyaudio.paInt16
+        CHANNELS = 1
+        SILENCE_THRESHOLD = 500   # RMS below this = silence
+        SILENCE_CHUNKS = int(RATE / CHUNK * 1.5)  # 1.5s of silence ends recording
+
+        stream = self.pa.open(
+            format=FORMAT, channels=CHANNELS, rate=RATE,
+            input=True, frames_per_buffer=CHUNK
+        )
+
+        logger.info("Recording command (speak now)...")
+        frames = []
+        silent_chunks = 0
+        total_chunks = 0
+        max_chunks = int(RATE / CHUNK * (timeout + phrase_limit))
+
+        # Wait up to `timeout` seconds for speech to start
+        speech_started = False
+        timeout_chunks = int(RATE / CHUNK * timeout)
+
+        try:
+            while total_chunks < max_chunks:
+                data = stream.read(CHUNK, exception_on_overflow=False)
+                frames.append(data)
+                total_chunks += 1
+
+                # Compute RMS amplitude to detect speech
+                import audioop
+                rms = audioop.rms(data, 2)
+
+                if not speech_started:
+                    if rms > SILENCE_THRESHOLD:
+                        speech_started = True
+                        logger.debug("Speech detected, recording...")
+                    elif total_chunks > timeout_chunks:
+                        logger.info("No speech detected within timeout.")
+                        break
+                else:
+                    if rms < SILENCE_THRESHOLD:
+                        silent_chunks += 1
+                        if silent_chunks >= SILENCE_CHUNKS:
+                            logger.debug("End of speech detected.")
+                            break
+                    else:
+                        silent_chunks = 0
+        finally:
+            stream.stop_stream()
+            stream.close()
+
+        if not speech_started or len(frames) < 2:
+            return None
+
+        return b"".join(frames)
+
+    def _transcribe_with_whisper(self, pcm_bytes: bytes) -> str | None:
+        """
+        Transcribes raw 16-bit mono 16kHz PCM bytes using faster-whisper.
+        Saves to a temp WAV file, runs Whisper, returns transcript string.
+        """
+        model = _get_whisper_model("base")
+        if model is None:
+            return None
+
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+                tmp_path = f.name
+                with wave.open(f, "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)  # 16-bit
+                    wf.setframerate(16000)
+                    wf.writeframes(pcm_bytes)
+
+            segments, _ = model.transcribe(tmp_path, beam_size=5, language="en")
+            text = " ".join(seg.text.strip() for seg in segments).strip()
+            return text if text else None
+        except Exception as e:
+            logger.error(f"Whisper transcription error: {e}")
+            return None
+        finally:
             try:
-                # Listen with timeout
-                audio = r.listen(source, timeout=5.0, phrase_time_limit=10.0)
-                logger.info("Processing command audio...")
-                
-                # Transcribe
-                text = r.recognize_google(audio)
-                logger.info(f"Command heard: '{text}'")
-                
-                if self.on_command_detected:
-                    self.on_command_detected(text)
-                    
-            except sr.WaitTimeoutError:
-                logger.info("No command heard (timeout).")
-            except sr.UnknownValueError:
-                logger.info("Could not understand audio.")
-                if self.on_command_detected:
-                    self.on_command_detected(None) # Notify failure/silence
-            except Exception as e:
-                logger.error(f"Error capturing command: {e}")
-        
-        # Re-opening stream happens in main loop
+                import os
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+    def _capture_command(self):
+        """Pauses wake word listener and captures + transcribes a voice command.
+
+        Priority:
+          1. faster-whisper (local, offline, accurate)
+          2. SpeechRecognition + Google API (fallback if Whisper missing)
+        """
+        logger.info("Listening for command...")
+
+        # Close Porcupine stream to free mic
+        self._close_audio_stream()
+
+        text = None
+
+        # --- Path 1: faster-whisper (preferred) ---
+        if _WHISPER_AVAILABLE and self.pa:
+            pcm = self._record_audio(timeout=5.0, phrase_limit=10.0)
+            if pcm:
+                logger.info("Transcribing with faster-whisper (local)...")
+                text = self._transcribe_with_whisper(pcm)
+                if text:
+                    logger.info(f"Whisper heard: '{text}'")
+                else:
+                    logger.info("Whisper: could not understand audio.")
+            else:
+                logger.info("No speech captured (timeout).")
+
+        # --- Path 2: SpeechRecognition fallback ---
+        elif sr:
+            logger.info("faster-whisper not available, falling back to Google STT...")
+            r = sr.Recognizer()
+            with sr.Microphone() as source:
+                r.adjust_for_ambient_noise(source, duration=0.5)
+                try:
+                    audio = r.listen(source, timeout=5.0, phrase_time_limit=10.0)
+                    text = r.recognize_google(audio)
+                    logger.info(f"Google STT heard: '{text}'")
+                except sr.WaitTimeoutError:
+                    logger.info("No command heard (timeout).")
+                except sr.UnknownValueError:
+                    logger.info("Could not understand audio.")
+                except Exception as e:
+                    logger.error(f"Google STT error: {e}")
+        else:
+            logger.error("No STT engine available (install faster-whisper or SpeechRecognition).")
+
+        if self.on_command_detected:
+            self.on_command_detected(text)  # None = no speech / failure
+
+        # Re-opening Porcupine stream happens in main loop
         logger.info("Resuming Wake Word listener...")
