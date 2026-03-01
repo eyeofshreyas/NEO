@@ -15,6 +15,8 @@
     --user-bubble-bg: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.6);
     --text-on-accent: white;
+    --scrollbar-thumb: rgba(99, 102, 241, 0.45);
+    --scrollbar-thumb-hover: rgba(167, 139, 250, 0.75);
 }
 
 [data-theme="dark"][data-color-theme="violet"],
@@ -30,6 +32,8 @@
     --glass-border: rgba(139, 92, 246, 0.2);
     --user-bubble-bg: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
     --ai-card-bg: rgba(30, 27, 75, 0.5);
+    --scrollbar-thumb: rgba(129, 140, 248, 0.5);
+    --scrollbar-thumb-hover: rgba(167, 139, 250, 0.8);
 }
 
 /* ========== THEME 2: OCEAN BREEZE ========== */
@@ -45,6 +49,8 @@
     --glass-border: rgba(255, 255, 255, 0.3);
     --user-bubble-bg: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.6);
+    --scrollbar-thumb: rgba(14, 165, 233, 0.45);
+    --scrollbar-thumb-hover: rgba(6, 182, 212, 0.75);
 }
 
 [data-theme="dark"][data-color-theme="ocean"] {
@@ -59,6 +65,8 @@
     --glass-border: rgba(6, 182, 212, 0.2);
     --user-bubble-bg: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
     --ai-card-bg: rgba(8, 47, 73, 0.5);
+    --scrollbar-thumb: rgba(56, 189, 248, 0.5);
+    --scrollbar-thumb-hover: rgba(34, 211, 238, 0.8);
 }
 
 /* ========== THEME 3: SUNSET GLOW ========== */
@@ -74,6 +82,8 @@
     --glass-border: rgba(255, 255, 255, 0.3);
     --user-bubble-bg: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.6);
+    --scrollbar-thumb: rgba(249, 115, 22, 0.45);
+    --scrollbar-thumb-hover: rgba(236, 72, 153, 0.75);
 }
 
 [data-theme="dark"][data-color-theme="sunset"] {
@@ -88,6 +98,8 @@
     --glass-border: rgba(236, 72, 153, 0.2);
     --user-bubble-bg: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
     --ai-card-bg: rgba(67, 20, 7, 0.5);
+    --scrollbar-thumb: rgba(251, 146, 60, 0.5);
+    --scrollbar-thumb-hover: rgba(244, 114, 182, 0.8);
 }
 
 /* ========== THEME 4: FOREST MIST ========== */
@@ -103,6 +115,8 @@
     --glass-border: rgba(255, 255, 255, 0.3);
     --user-bubble-bg: linear-gradient(135deg, #10b981 0%, #84cc16 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.6);
+    --scrollbar-thumb: rgba(16, 185, 129, 0.45);
+    --scrollbar-thumb-hover: rgba(132, 204, 22, 0.75);
 }
 
 [data-theme="dark"][data-color-theme="forest"] {
@@ -117,6 +131,8 @@
     --glass-border: rgba(132, 204, 22, 0.2);
     --user-bubble-bg: linear-gradient(135deg, #10b981 0%, #84cc16 100%);
     --ai-card-bg: rgba(2, 44, 34, 0.5);
+    --scrollbar-thumb: rgba(52, 211, 153, 0.5);
+    --scrollbar-thumb-hover: rgba(163, 230, 53, 0.8);
 }
 
 /* ========== THEME 5: AZURE (Classic White & Blue) ========== */
@@ -132,6 +148,8 @@
     --glass-border: rgba(59, 130, 246, 0.2);
     --user-bubble-bg: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.85);
+    --scrollbar-thumb: rgba(59, 130, 246, 0.45);
+    --scrollbar-thumb-hover: rgba(96, 165, 250, 0.75);
 }
 
 [data-theme="dark"][data-color-theme="azure"] {
@@ -146,6 +164,8 @@
     --glass-border: rgba(96, 165, 250, 0.25);
     --user-bubble-bg: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
     --ai-card-bg: rgba(30, 41, 59, 0.7);
+    --scrollbar-thumb: rgba(96, 165, 250, 0.5);
+    --scrollbar-thumb-hover: rgba(147, 197, 253, 0.8);
 }
 
 /* ========== THEME 6: MONO (Classic Black & White - Matches Logo) ========== */
@@ -161,6 +181,8 @@
     --glass-border: rgba(0, 0, 0, 0.15);
     --user-bubble-bg: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
     --ai-card-bg: rgba(255, 255, 255, 0.95);
+    --scrollbar-thumb: rgba(0, 0, 0, 0.3);
+    --scrollbar-thumb-hover: rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="dark"][data-color-theme="mono"] {
@@ -176,4 +198,6 @@
     --user-bubble-bg: linear-gradient(135deg, #ffffff 0%, #e0e0e0 100%);
     --ai-card-bg: rgba(0, 0, 0, 0.9);
     --text-on-accent: black;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.3);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.55);
 }

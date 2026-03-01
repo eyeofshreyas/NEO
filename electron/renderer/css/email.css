@@ -3,9 +3,9 @@
 .email-preview {
     background: var(--bg-card);
     border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    padding: 16px;
-    margin-top: 12px;
+    border-radius: 14px;
+    padding: 12px;
+    margin-top: 8px;
     box-shadow: var(--glass-shadow), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
     width: 100%;
     min-width: 200px;
@@ -58,19 +58,19 @@
 .email-preview-header {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .email-preview-header .email-icon {
-    font-size: 24px;
+    font-size: 18px;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .email-preview-header h3 {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--text-primary);
     margin: 0;
@@ -81,19 +81,19 @@
 .email-fields {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: 6px;
+    margin-bottom: 8px;
 }
 
 .email-field {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.4;
-    padding: 8px 12px;
+    padding: 6px 10px;
     background: rgba(255, 255, 255, 0.03);
-    border-radius: 10px;
+    border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.05);
     transition: all 0.2s ease;
 }
@@ -172,92 +172,98 @@
 
 /* Custom Scrollbar for Editor */
 .email-body-editor::-webkit-scrollbar {
-    width: 8px;
+    width: 5px;
 }
 
 .email-body-editor::-webkit-scrollbar-track {
     background: transparent;
-    border-radius: 4px;
+    border-radius: 10px;
 }
 
 .email-body-editor::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 4px;
-    transition: background 0.2s;
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+    transition: background 0.3s ease;
 }
 
 .email-body-editor::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--scrollbar-thumb-hover);
 }
 
 /* Email Action Buttons */
 .email-actions {
     display: flex;
-    gap: 10px;
-    margin-top: 14px;
-    padding-top: 12px;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
+    align-items: center;
+    justify-content: flex-end;
 }
 
 .email-btn {
-    flex: 1;
-    padding: 10px 14px;
-    border-radius: 10px;
-    font-size: 13px;
+    flex: none;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     border: none;
     position: relative;
-    overflow: hidden;
-}
-
-.email-btn::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    transition: left 0.5s ease;
-}
-
-.email-btn:hover::before {
-    left: 100%;
+    white-space: nowrap;
+    transform: translateZ(0);
+    -webkit-font-smoothing: antialiased;
 }
 
 /* Send Button - Primary Action */
 .email-btn-send {
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
-    color: white;
-    box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+    color: var(--text-on-accent, white);
+    box-shadow: 0 3px 12px var(--scrollbar-thumb);
+    border: 1px solid transparent;
 }
 
-/* Fix for Mono Dark theme (White accent = Black text) */
+/* Dark mode - add crisp border so button has definition on dark card */
+[data-theme="dark"] .email-btn-send {
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 3px 12px var(--scrollbar-thumb), 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+}
+
+/* Mono Dark - white button needs visible border */
 [data-theme="dark"][data-color-theme="mono"] .email-btn-send {
-    color: black;
+    color: #000000;
     font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 3px 12px rgba(255, 255, 255, 0.2);
 }
 
 .email-btn-send:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+    box-shadow: 0 6px 18px var(--scrollbar-thumb-hover);
+    filter: brightness(1.08);
 }
 
 .email-btn-send:active {
     transform: translateY(0);
+    filter: brightness(0.95);
 }
 
 /* Cancel Button - Secondary Action */
 .email-btn-cancel {
-    background: rgba(255, 255, 255, 0.08);
+    background: transparent;
     color: var(--text-secondary);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .email-btn-cancel {
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .email-btn-cancel:hover {
@@ -273,8 +279,8 @@
 
 /* Button Icons */
 .email-btn-icon {
-    font-size: 16px;
-    transition: transform 0.3s ease;
+    font-size: 12px;
+    transition: transform 0.25s ease;
 }
 
 .email-btn-send:hover .email-btn-icon {
@@ -412,7 +418,7 @@
 
 /* Scrollbar for body content */
 .email-body-content::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
 }
 
 .email-body-content::-webkit-scrollbar-track {
@@ -420,8 +426,13 @@
 }
 
 .email-body-content::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
-    border-radius: 3px;
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+    transition: background 0.3s ease;
+}
+
+.email-body-content::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
 }
 
 /* Light theme adjustments */

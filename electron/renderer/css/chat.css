@@ -7,7 +7,7 @@
 }
 
 .chat-container::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
 }
 
 .chat-container::-webkit-scrollbar-track {
@@ -15,8 +15,13 @@
 }
 
 .chat-container::-webkit-scrollbar-thumb {
-    background: rgba(99, 102, 241, 0.3);
-    border-radius: 3px;
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
+    transition: background 0.3s ease;
+}
+
+.chat-container::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
 }
 
 .message-wrapper {
@@ -155,11 +160,13 @@
 
 /* MONO Theme - Chat Container Scrollbar */
 [data-color-theme="mono"] .chat-container::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.3);
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
 }
 
 [data-theme="dark"][data-color-theme="mono"] .chat-container::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--scrollbar-thumb);
+    border-radius: 10px;
 }
 
 .bubble {

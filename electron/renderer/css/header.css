@@ -253,21 +253,22 @@
 
 /* Custom Scrollbar for Dropdown */
 .model-dropdown::-webkit-scrollbar {
-    width: 6px;
+    width: 5px;
 }
 
 .model-dropdown::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.05);
+    background: transparent;
     border-radius: 10px;
 }
 
 .model-dropdown::-webkit-scrollbar-thumb {
-    background: var(--accent);
+    background: var(--scrollbar-thumb);
     border-radius: 10px;
+    transition: background 0.3s ease;
 }
 
 .model-dropdown::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-secondary);
+    background: var(--scrollbar-thumb-hover);
 }
 
 /* Dropdown Options */
@@ -311,24 +312,12 @@
     color: #0ea5e9;
 }
 
-[data-color-theme="ocean"] .model-dropdown::-webkit-scrollbar-thumb {
-    background: #0ea5e9;
-}
-
 [data-color-theme="sunset"] .dropdown-arrow {
     color: #f97316;
 }
 
-[data-color-theme="sunset"] .model-dropdown::-webkit-scrollbar-thumb {
-    background: #f97316;
-}
-
 [data-color-theme="forest"] .dropdown-arrow {
     color: #10b981;
-}
-
-[data-color-theme="forest"] .model-dropdown::-webkit-scrollbar-thumb {
-    background: #10b981;
 }
 
 /* Dark mode adjustments */
