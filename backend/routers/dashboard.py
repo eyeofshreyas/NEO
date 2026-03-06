@@ -15,47 +15,46 @@ def get_notifications(aria: AriaCore = Depends(get_aria_core)):
     """
     Returns a list of notifications (e.g., unread emails, calendar events).
     """
+    import ssl
+    import logging
+    _log = logging.getLogger("aria.dashboard")
+
     try:
         notifications = []
-        
+
         # 1. Check Emails
         if aria.email and aria.email.service:
-            # We can't easily get a list of dicts from the current get_unread_emails which returns a string.
-            # But for now, let's just return a generic notification if there are unread emails.
-            # Ideally, we should refactor EmailManager to return structured data.
-            # For this fix, I'll try to use the internal service if possible or just parse the string/check count.
-            # Let's use a simplified check or just return empty for now if we can't get structured data easily,
-            # BUT the UI expects a list.
-            
-            # Let's try to fetch raw messages similar to get_unread_emails but return list
-            # Retry logic for fetching emails
-            max_retries = 3
             import time
+            max_retries = 3
             for attempt in range(max_retries):
                 try:
-                    results = aria.email.service.users().messages().list(userId='me', labelIds=['UNREAD'], maxResults=5).execute()
+                    results = aria.email.service.users().messages().list(
+                        userId='me', labelIds=['UNREAD'], maxResults=5
+                    ).execute()
                     messages = results.get('messages', [])
                     for msg in messages:
-                        # We need to fetch details to get subject/sender, which is slow.
-                        # For a quick dashboard, maybe just count?
-                        # The UI likely expects {id, title, message, type}.
                         notifications.append({
                             "id": msg['id'],
                             "title": "New Email",
                             "message": "You have an unread email.",
                             "type": "email"
                         })
-                    break # Success, exit retry loop
+                    break  # Success, exit retry loop
+                except ssl.SSLError as ssl_err:
+                    # SSL errors (e.g. proxy stripping HTTPS) cannot be fixed by retrying.
+                    # Log once at WARNING level and skip email notifications entirely.
+                    _log.warning("Email SSL error (check proxy/network settings): %s", ssl_err)
+                    break  # Do NOT retry — it will never succeed until the environment is fixed
                 except Exception as e:
                     if attempt < max_retries - 1:
-                        time.sleep(1) # Wait 1 second before retrying
+                        time.sleep(1)
                     else:
-                        print(f"Error fetching email notifications after {max_retries} attempts: {e}")
+                        _log.warning("Email notifications unavailable after %d attempts: %s", max_retries, e)
 
         # 2. Check Calendar (Upcoming events)
         # aria.calendar.get_upcoming_events() returns a string.
         # We might need to add a method to CalendarManager to return raw events.
-        
+
         # 3. Get System/Proactive Notifications
         if aria.notification_manager:
             system_notifications = aria.notification_manager.get_notifications()
@@ -63,7 +62,7 @@ def get_notifications(aria: AriaCore = Depends(get_aria_core)):
 
         return {"status": "success", "notifications": notifications}
     except Exception as e:
-        print(f"Error getting notifications: {e}")
+        _log.error("Error getting notifications: %s", e)
         return {"status": "error", "message": str(e), "notifications": []}
 
 @router.get("/briefing")

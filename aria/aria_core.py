@@ -1,9 +1,11 @@
 import warnings
 import threading
+import logging
 # Suppress pkg_resources deprecation warning from pygame and others
 warnings.filterwarnings("ignore", message=".*pkg_resources is deprecated.*")
 
 from .brain import AriaBrain
+from .agent.factory import build_agent_loop
 from .calendar_manager import CalendarManager
 from .notion_manager import NotionManager
 from .file_automation import FileAutomator
@@ -81,7 +83,21 @@ class AriaCore:
         )
         self.notification_manager = notification_manager
         self.proactive_manager.start_monitoring()
-        
+
+        # ── Autonomous Agent Loop (PicoClaw-style) ──────────────────────────
+        try:
+            self.agent_loop = build_agent_loop(
+                brain=self.brain,
+                enable_heartbeat=True,
+                on_tool_start=self._on_agent_tool_start,
+                on_tool_end=self._on_agent_tool_end,
+            )
+            logger.info("✅ AgentLoop initialized with autonomous tool use")
+        except Exception as _agent_err:
+            logger.warning("⚠️  AgentLoop could not be initialized: %s", _agent_err)
+            self.agent_loop = None
+        # ────────────────────────────────────────────────────────────────────
+
         self.command_processor = CommandProcessor(
             tts_manager=self.tts_manager,
             app_launcher=self.app_launcher,
@@ -213,3 +229,49 @@ class AriaCore:
 
     def open_desktop_app(self, app_name: str):
         self.app_launcher.open_desktop_app(app_name)
+
+    # ── Agent loop public API ────────────────────────────────────────────────
+
+    def agent_ask(
+        self,
+        user_message: str,
+        session_key: str = "default",
+        extra_instructions: str = "",
+    ) -> str:
+        """Send a message through the autonomous agent loop (with tool use).
+
+        Falls back to brain.ask() if the agent loop is not available.
+        """
+        if self.agent_loop is not None:
+            try:
+                return self.agent_loop.run(
+                    user_message,
+                    session_key=session_key,
+                    extra_instructions=extra_instructions,
+                )
+            except Exception as exc:
+                logger.error("AgentLoop.run failed: %s", exc)
+        # Fallback to plain brain
+        return self.brain.ask(user_message)
+
+    def agent_stream(
+        self,
+        user_message: str,
+        session_key: str = "default",
+    ):
+        """Stream the agent's response token by token."""
+        if self.agent_loop is not None:
+            try:
+                yield from self.agent_loop.run_stream(user_message, session_key=session_key)
+                return
+            except Exception as exc:
+                logger.error("AgentLoop.run_stream failed: %s", exc)
+        # Fallback: yield from brain.stream_ask
+        yield from self.brain.stream_ask(user_message)
+
+    def _on_agent_tool_start(self, tool_name: str, args: dict) -> None:
+        logger.info("🔧 Tool start: %s | args=%s", tool_name, str(args)[:120])
+
+    def _on_agent_tool_end(self, tool_name: str, result) -> None:
+        status = "❌" if result.is_error else "✅"
+        logger.info("%s Tool end: %s | %s", status, tool_name, result.for_llm[:80])

@@ -5,36 +5,76 @@ try:
 except ImportError:
     chromadb = None
 
+try:
+    from sentence_transformers import SentenceTransformer
+    _ST_AVAILABLE = True
+except ImportError:
+    _ST_AVAILABLE = False
+
+try:
+    import openai as _openai_module
+    _OPENAI_AVAILABLE = True
+except ImportError:
+    _openai_module = None
+    _OPENAI_AVAILABLE = False
+
 from datetime import datetime
 from dotenv import load_dotenv
-import openai
 
 load_dotenv()
+
+# ---------------------------------------------------------------------------
+# Lazy-loaded local embedding model (loaded once, reused for every call)
+# ---------------------------------------------------------------------------
+_st_model = None
+
+def _get_st_model() -> "SentenceTransformer | None":
+    """Returns a cached SentenceTransformer, loading on first call."""
+    global _st_model
+    if not _ST_AVAILABLE:
+        return None
+    if _st_model is None:
+        try:
+            print("[INFO] Loading sentence-transformers model (first use – may take a moment)...")
+            _st_model = SentenceTransformer("all-MiniLM-L6-v2")
+            print("[OK] sentence-transformers model loaded (all-MiniLM-L6-v2, 384-dim).")
+        except Exception as e:
+            print(f"[ERROR] Failed to load sentence-transformers model: {e}")
+            return None
+    return _st_model
 
 class MemoryManager:
     """
     Manages long-term memory using ChromaDB for semantic search across all conversations.
     Embeds and stores conversation messages for retrieval based on semantic similarity.
+
+    Embedding priority:
+      1. sentence-transformers (local, free, offline) — all-MiniLM-L6-v2, 384-dim
+      2. OpenAI text-embedding-3-small (cloud, paid) — fallback if ST unavailable
     """
-    
+
     def __init__(self):
-        """Initialize ChromaDB and OpenAI for embeddings."""
+        """Initialize ChromaDB. Embeddings are local-first; OpenAI is optional fallback."""
         self.openai_api_key = os.getenv("OPEN_AI_API_KEY")
-        
-        # Initialize OpenAI client
-        if self.openai_api_key:
-            openai.api_key = self.openai_api_key
-        else:
-            print("[WARNING] OPEN_AI_API_KEY not found. Long-term memory disabled.")
-            self.client = None
-            self.collection = None
-            return
-        
-        # Configuration
         self.embedding_model = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
         self.similarity_threshold = float(os.getenv("SIMILARITY_THRESHOLD", "0.35"))
         self.max_results = int(os.getenv("MAX_LONG_TERM_RESULTS", "5"))
-        
+
+        # Determine which embedding engine will be used
+        if _ST_AVAILABLE:
+            self._embed_engine = "sentence-transformers"
+            print("[OK] MemoryManager: Using sentence-transformers (local, free).")
+        elif _OPENAI_AVAILABLE and self.openai_api_key:
+            self._embed_engine = "openai"
+            _openai_module.api_key = self.openai_api_key
+            print("[OK] MemoryManager: Using OpenAI embeddings (cloud fallback).")
+        else:
+            self._embed_engine = None
+            print("[WARNING] No embedding engine available. Install sentence-transformers or set OPEN_AI_API_KEY.")
+            self.client = None
+            self.collection = None
+            return
+
         # Initialize ChromaDB
         db_path = os.getenv("CHROMADB_PATH", "./vector_db")
         if chromadb is None:
@@ -45,13 +85,10 @@ class MemoryManager:
 
         try:
             self.client = chromadb.PersistentClient(path=db_path)
-            
-            # Get or create collection with Cosine similarity
             self.collection = self.client.get_or_create_collection(
                 name="aria_conversations_v2",
                 metadata={"hnsw:space": "cosine", "description": "Long-term conversation memory for Aria"}
             )
-            
             print(f"[OK] ChromaDB initialized at {db_path}")
             print(f"[INFO] Collection contains {self.collection.count()} messages")
         except Exception as e:
@@ -64,20 +101,34 @@ class MemoryManager:
         return self.client is not None and self.collection is not None
     
     def _get_embedding(self, text: str) -> list:
-        """Generate embedding for text using OpenAI."""
+        """Generate embedding using sentence-transformers (local) or OpenAI (fallback)."""
         if not text or not text.strip():
             print("[WARN] Empty text passed to _get_embedding")
             return None
-            
-        try:
-            response = openai.embeddings.create(
-                model=self.embedding_model,
-                input=text
-            )
-            return response.data[0].embedding
-        except Exception as e:
-            print(f"[ERROR] Failed to generate embedding: {e}")
-            return None
+
+        # --- Path 1: sentence-transformers (local, free) ---
+        if self._embed_engine == "sentence-transformers":
+            model = _get_st_model()
+            if model:
+                try:
+                    return model.encode(text, normalize_embeddings=True).tolist()
+                except Exception as e:
+                    print(f"[ERROR] sentence-transformers embedding failed: {e}")
+                    return None
+
+        # --- Path 2: OpenAI embeddings (cloud fallback) ---
+        if self._embed_engine == "openai" and _OPENAI_AVAILABLE:
+            try:
+                response = _openai_module.embeddings.create(
+                    model=self.embedding_model,
+                    input=text
+                )
+                return response.data[0].embedding
+            except Exception as e:
+                print(f"[ERROR] OpenAI embedding failed: {e}")
+                return None
+
+        return None
     
     def add_message(self, conversation_id: str, message: str, role: str, timestamp: str = None):
         """

@@ -20,19 +20,22 @@ class MusicManager:
         self.volume = 70
         self.player.audio_set_volume(self.volume)
         # Explicit state tracking to handle VLC flakiness
-        self.is_playing_status = False 
-        
+        self.is_playing_status = False
+
+        # Guard against monitor re-entrancy when auto-advancing
+        self._advancing = False
+
         # Queue Management
         self.queue = []
         self.current_index = -1
-        
+
         # yt-dlp options for fastest audio extraction
         self.ydl_opts = {
             'format': 'bestaudio/best',
             'noplaylist': True,
             'quiet': True,
             'no_warnings': True,
-            'default_search': 'ytsearch5', # Get top 5 results
+            'default_search': 'ytsearch5',  # Get top 5 results
             'source_address': '0.0.0.0'
         }
 
@@ -44,41 +47,70 @@ class MusicManager:
         """Monitors playback status and auto-advances to next track."""
         while True:
             try:
-                if self.is_playing_status:
+                if self.is_playing_status and not self._advancing:
                     state = self.player.get_state()
                     if state == vlc.State.Ended:
                         logger.info("Track ended, auto-advancing...")
-                        self.next_track()
-                        # Give it a moment to start playing effectively
-                        time.sleep(2)
+                        self._advancing = True
+                        try:
+                            self.next_track()
+                        finally:
+                            # Hold the lock long enough for VLC to settle into
+                            # the new Playing state before the monitor checks again.
+                            time.sleep(3)
+                            self._advancing = False
             except Exception as e:
                 logger.error(f"Error in playback monitor: {e}")
             time.sleep(1)
 
-    def _play_track(self, track_info):
-        """Internal method to play a specific track info object."""
+    def _fetch_fresh_url(self, track_info: dict) -> str | None:
+        """Re-fetches a fresh stream URL for a track using its stored query or video_id.
+        
+        yt-dlp stream URLs expire after ~6 hours. This always gets a fresh one before playing.
+        """
+        video_id = track_info.get('video_id')
+        query = track_info.get('query') or track_info.get('title', '')
+        
         try:
-            url = track_info['url']
-            title = track_info['title']
-            
+            with yt_dlp.YoutubeDL(self.ydl_opts) as ydl:
+                if video_id:
+                    # Direct YouTube URL is the most reliable
+                    info = ydl.extract_info(f"https://www.youtube.com/watch?v={video_id}", download=False)
+                else:
+                    # Fall back to search by title/query
+                    info = ydl.extract_info(f"ytsearch1:{query}", download=False)
+                    if 'entries' in info and info['entries']:
+                        info = info['entries'][0]
+                return info.get('url')
+        except Exception as e:
+            logger.error(f"Failed to re-fetch stream URL for '{query}': {e}")
+            return None
+
+    def _play_track(self, track_info):
+        """Internal method to play a specific track, always fetching a fresh stream URL."""
+        try:
+            title = track_info.get('title', 'Unknown')
+            logger.info(f"Playing: {title}")
+
+            # Always re-fetch a fresh URL — yt-dlp URLs expire quickly
+            fresh_url = self._fetch_fresh_url(track_info)
+            if not fresh_url:
+                logger.error(f"Could not get stream URL for '{title}' — skipping.")
+                self.is_playing_status = False
+                return f"Error: could not load stream for {title}"
+
+            # Update the cached URL so status endpoints reflect fresh data
+            track_info['url'] = fresh_url
             self.current_track_info = track_info
-            
-            try:
-                logger.info(f"Playing: {title}")
-            except:
-                pass
-            
-            # Stop current
+
+            # Stop current playback, load and play new media
             self.player.stop()
-            
-            media = self.instance.media_new(url)
+            media = self.instance.media_new(fresh_url)
             self.player.set_media(media)
             self.player.play()
             self.player.audio_set_volume(self.volume)
-            
-            # Update explicit state
+
             self.is_playing_status = True
-            
             return f"Playing {title}"
         except Exception as e:
             logger.error(f"Error in _play_track: {e}")
@@ -86,7 +118,7 @@ class MusicManager:
             return f"Error playing track: {str(e)}"
 
     def _extract_metadata(self, video):
-        """Robustly extracts title and artist from video data."""
+        """Robustly extracts title, artist, and video_id from video data."""
         raw_title = video.get('title', "Unknown Track")
         try:
             raw_title = raw_title.encode('ascii', 'ignore').decode('ascii')
@@ -125,8 +157,9 @@ class MusicManager:
             'title': title or raw_title,
             'artist': artist or "Unknown Artist",
             'url': video.get('url'),
+            'video_id': video.get('id'),        # Preserved for URL re-fetch
             'duration': video.get('duration'),
-            'original_title': raw_title # Keep original for search contexts if needed
+            'original_title': raw_title
         }
 
     def load_playlist(self):
@@ -286,6 +319,10 @@ class MusicManager:
         if self.current_index < len(self.queue) - 1:
             self.current_index += 1
             return self._play_track(self.queue[self.current_index])
+        # End of queue — stop cleanly
+        logger.info("Queue ended, stopping playback.")
+        self.player.stop()
+        self.is_playing_status = False
         return "End of playlist."
 
     def previous_track(self):
@@ -308,14 +345,17 @@ class MusicManager:
             return {"success": False, "message": f"Error pausing: {str(e)}", "is_playing": False}
 
     def resume(self):
-        """Resumes playback."""
+        """Resumes playback. Re-fetches the current track if VLC has no live media."""
         try:
             state = self.player.get_state()
             if state in [vlc.State.Stopped, vlc.State.Ended, vlc.State.Error]:
-                 self.player.play()
+                # Re-fetch the current track so we don't replay an expired URL
+                if self.current_track_info:
+                    return {"success": True, "message": self._play_track(self.current_track_info), "is_playing": True}
+                return {"success": False, "message": "No track loaded.", "is_playing": False}
             else:
                 self.player.set_pause(0)
-            
+
             self.is_playing_status = True
             return {"success": True, "message": "Resuming music.", "is_playing": True}
         except Exception as e:

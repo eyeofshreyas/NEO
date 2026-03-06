@@ -1,5 +1,7 @@
 import os
+import time
 import difflib
+import pyautogui
 
 class AppLauncher:
     def __init__(self, tts_manager):
@@ -17,20 +19,41 @@ class AppLauncher:
         ]
         
         for path in paths:
-            # Walk through all subdirectories
             for root, dirs, files in os.walk(path):
                 for file in files:
                     if file.endswith(".lnk"):
-                        # Clean name: "Google Chrome.lnk" -> "google chrome"
                         name = file.lower().replace(".lnk", "")
                         full_path = os.path.join(root, file)
                         self.app_paths[name] = full_path
         print(f"Indexed {len(self.app_paths)} apps.")
 
+    def _open_via_windows_search(self, app_name: str):
+        """
+        Final fallback: use Windows Search bar to find and open any app.
+        Works for UWP/Store apps (WhatsApp, Teams, Xbox, etc.) that are
+        not in PATH and have no shell association.
+        """
+        print(f"Trying Windows Search for: {app_name}")
+        self.tts_manager.speak(f"Searching for {app_name}...")
+
+        # Open Start Menu / Windows Search
+        pyautogui.press("win")
+        time.sleep(0.8)
+
+        # Type the app name (Win Search auto-clears previous input)
+        pyautogui.hotkey("ctrl", "a")
+        time.sleep(0.1)
+        pyautogui.write(app_name, interval=0.05)
+        time.sleep(1.5)  # Wait for results to load
+
+        # Press Enter to open the Best Match
+        pyautogui.press("enter")
+        time.sleep(2.5)  # Wait for app to launch
+
     def open_desktop_app(self, app_name: str):
         app_name = app_name.lower()
         
-        # 1. Exact Match
+        # 1. Exact Match from indexed .lnk files
         if app_name in self.app_paths:
             try:
                 self.tts_manager.speak(f"Opening {app_name}")
@@ -40,11 +63,8 @@ class AppLauncher:
                 print(f"Error opening {app_name}: {e}")
 
         # 2. Substring Match (e.g. "chrome" -> "google chrome")
-        # Find all apps that contain the query
         substring_matches = [name for name in self.app_paths if app_name in name]
         if substring_matches:
-            # Sort by length to find the most relevant (shortest) match
-            # e.g. "chrome" prefers "google chrome" over "google chrome remote desktop"
             best_match = sorted(substring_matches, key=len)[0]
             try:
                 self.tts_manager.speak(f"Opening {best_match}")
@@ -53,7 +73,7 @@ class AppLauncher:
             except Exception as e:
                 print(f"Error opening {best_match}: {e}")
 
-        # 3. Fuzzy Match (Stricter)
+        # 3. Fuzzy Match (Stricter threshold)
         matches = difflib.get_close_matches(app_name, list(self.app_paths.keys()), n=1, cutoff=0.8)
         if matches:
             best_match = matches[0]
@@ -64,9 +84,11 @@ class AppLauncher:
             except Exception as e:
                 print(f"Error opening {best_match}: {e}")
 
-        # 4. Fallback to System Command (e.g. notepad, calc)
+        # 4. Windows Search fallback — catches everything else
+        # (UWP/Store apps, apps not in Start Menu index, etc.)
         try:
-            self.tts_manager.speak(f"Attempting to open {app_name}")
-            os.startfile(app_name) # Works for things in PATH
-        except Exception:
+            self._open_via_windows_search(app_name)
+        except Exception as e:
             self.tts_manager.speak(f"I couldn't find or open {app_name}.")
+            print(f"Windows Search fallback also failed for {app_name}: {e}")
+

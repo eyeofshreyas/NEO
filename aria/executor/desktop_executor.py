@@ -107,7 +107,7 @@ class DesktopExecutor:
         # Typing and clicking are generally safe to retry if they fail immediately
         # Opening apps might effectively be idempotent
         # Browser actions are generally retriable
-        is_retriable = action_name in ["open_app", "click", "wait", "type", "browser_click_text", "browser_type", "browser_navigate"]
+        is_retriable = action_name in ["open_app", "click", "double_click", "right_click", "scroll", "wait", "type", "browser_click_text", "browser_type", "browser_navigate"]
         retries = self.MAX_RETRIES if is_retriable else 0
 
         for attempt in range(retries + 1):
@@ -149,6 +149,12 @@ class DesktopExecutor:
                 return self.adapter.wait(params.get("seconds", 1.0))
             elif action_name == "click":
                 return self.adapter.click(params.get("x"), params.get("y"))
+            elif action_name == "double_click":
+                return self.adapter.double_click(params.get("x"), params.get("y"))
+            elif action_name == "right_click":
+                return self.adapter.right_click(params.get("x"), params.get("y"))
+            elif action_name == "scroll":
+                return self.adapter.scroll(params.get("direction", "down"), params.get("amount", 3))
             elif action_name == "read_screen":
                 result = self.adapter.read_screen()
                 logger.info(f"Screen read result: {result}")
@@ -242,3 +248,43 @@ class DesktopExecutor:
         except Exception as e:
             # Wrap generic adapter exceptions
             raise ActionFailedError(f"Adapter error: {str(e)}") from e
+
+    # ── Vision-loop entry-point ───────────────────────────────────────────────
+
+    async def execute_with_vision(
+        self,
+        goal: str,
+        on_step=None,
+        max_steps: int = 20,
+    ):
+        """
+        Execute a desktop goal using the VisionAgent screenshot-feedback loop.
+
+        This is the 'Claude computer use'-style entry-point:
+          1. Takes a screenshot
+          2. Asks a vision LLM (Gemini → GPT-4o → LLaVA) what to do
+          3. Executes the action
+          4. Repeats until done
+
+        Args:
+            goal:       Natural language description of what to accomplish.
+            on_step:    Optional callback(VisionStep) called after each step.
+            max_steps:  Safety limit on number of vision-loop iterations.
+
+        Returns:
+            VisionResult with success status and step trace.
+        """
+        from aria.agent.vision_agent import VisionAgent
+
+        agent = VisionAgent(
+            adapter=self.adapter,
+            vision_manager=self.vision,
+            max_steps=max_steps,
+            on_step=on_step,
+        )
+
+        # VisionAgent.run() is synchronous — run in thread pool to keep async compat
+        import asyncio
+        loop = asyncio.get_event_loop()
+        result = await loop.run_in_executor(None, agent.run, goal)
+        return result

@@ -6,6 +6,8 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 
 # Force UTF-8 encoding for Windows console to prevent crashes with emojis
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
@@ -20,58 +22,62 @@ logger = setup_logger(__name__)
 
 from backend.routers import chat, voice, music, system, notion, general_new, dashboard, websocket
 
-# Background Tasks
-async def background_scheduler():
-    """Runs scheduled tasks periodically."""
-    logger.info("Background Scheduler Started")
-    while True:
-        try:
-            # Add your scheduled tasks here
-            # e.g., aria.proactive_manager.check_calendar()
-            # For now, we just sleep
-            await asyncio.sleep(60)
-        except asyncio.CancelledError:
-            logger.info("Scheduler cancelled")
-            break
-        except Exception as e:
-            logger.error(f"Scheduler Error: {e}")
-            await asyncio.sleep(60)
+# ---------------------------------------------------------------------------
+# Scheduled Jobs (run by APScheduler)
+# ---------------------------------------------------------------------------
+async def _job_health_monitor():
+    """Checks system health every 60 seconds and alerts via TTS if thresholds are breached."""
+    try:
+        monitor = get_system_monitor()
+        aria = get_aria_core()
+        if monitor and aria:
+            alerts = monitor.check_health()
+            for alert in alerts:
+                logger.warning(f"Health Alert: {alert}")
+                aria.tts_manager.speak(alert)
+    except Exception as e:
+        logger.error(f"Health Monitor Job Error: {e}")
 
-async def background_health_monitor():
-    """Monitors system health periodically."""
-    logger.info("Health Monitor Started")
-    while True:
-        try:
-            monitor = get_system_monitor()
-            aria = get_aria_core()
-            if monitor and aria:
-                alerts = monitor.check_health()
-                for alert in alerts:
-                    logger.warning(f"Health Alert: {alert}")
-                    aria.tts_manager.speak(alert)
-            
-            await asyncio.sleep(60) # Check every 1 minute
-        except asyncio.CancelledError:
-            break
-        except Exception as e:
-            logger.error(f"Health Monitor Error: {e}")
-            await asyncio.sleep(60)
+
+async def _job_scheduler_ping():
+    """Placeholder for future scheduled tasks (calendar reminders, briefings, etc.)."""
+    # Add your periodic tasks here:
+    # e.g., await aria.proactive_manager.check_calendar()
+    pass
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
     init_dependencies()
-    
-    # Start background tasks
-    scheduler_task = asyncio.create_task(background_scheduler())
-    health_task = asyncio.create_task(background_health_monitor())
-    
+
+    # Start APScheduler
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(
+        _job_health_monitor,
+        trigger=IntervalTrigger(seconds=60),
+        id="health_monitor",
+        name="System Health Monitor",
+        replace_existing=True,
+        max_instances=1,
+    )
+    scheduler.add_job(
+        _job_scheduler_ping,
+        trigger=IntervalTrigger(seconds=60),
+        id="scheduler_ping",
+        name="Background Scheduler",
+        replace_existing=True,
+        max_instances=1,
+    )
+    scheduler.start()
+    logger.info(f"APScheduler started with {len(scheduler.get_jobs())} jobs.")
+
     yield
-    
+
     # Shutdown
-    scheduler_task.cancel()
-    health_task.cancel()
-    
+    scheduler.shutdown(wait=False)
+    logger.info("APScheduler stopped.")
+
     # Clean up Aria resources
     aria = get_aria_core()
     if aria:

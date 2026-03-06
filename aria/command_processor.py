@@ -70,6 +70,7 @@ class CommandProcessor:
         self.pending_music_suggestion = False # Track if we offered to play music
         self.stop_processing_flag = False # Flag to interrupt streaming/processing
         self.last_used_model_name = None # Track actual model used for generation
+        self.last_desktop_goal = None  # Remember last desktop task goal for vision-mode follow-up
         
         # Pending states
         self.pending_automation_plan = None # Store plan awaiting confirmation
@@ -370,57 +371,131 @@ class CommandProcessor:
             return f"Error opening Jupyter Notebook: {e}"
 
     def handle_desktop_task(self, text: str, intent: str, parameters: dict) -> str:
-        """Handles desktop automation tasks via PlannerBrain."""
+        """
+        Handles desktop automation tasks.
+
+        Two modes:
+          - Vision Mode (smart):  Uses VisionAgent screenshot-feedback loop.
+                                  Triggered when user says 'just do it', 'vision mode', etc.
+          - Plan Mode (classic):  Uses PlannerBrain → generate plan → confirm → execute.
+                                  Default for backwards compat.
+        """
+        # Store the goal so user can say 'vision mode' as a follow-up
+        self.last_desktop_goal = text
+
+        # Detect if user wants direct vision execution
+        vision_triggers = ["just do it", "do it now", "vision mode", "smart mode", "auto", "directly"]
+        use_vision = any(t in text.lower() for t in vision_triggers)
+
+        if use_vision:
+            return self.handle_desktop_vision(text, intent, parameters)
+
+        # --- Classic Plan Mode ---
         self.tts_manager.speak("Analyzing desktop task...")
-        
-        # 1. Generate Plan
-        import asyncio
-        # Since this method is likely called synchronously, we might need to verify async execution
-        # For now, we'll assume we can call async code or run it synchronously
-        # But wait, existing handlers appear synchronous. 
-        # Planner.generate_plan is async. We might need to run it in event loop.
-        
+
         try:
-            # Quick sync wrap for now
             plan = self._run_async_safely(self.planner.generate_plan(text))
-            
-            # 2. Validate Plan
+
+            # AUTO-FALLBACK: if planner returned empty/failed plan, switch to VisionAgent
+            actions = plan.get("actions", [])
+            if not actions:
+                logger.warning("PlannerBrain returned 0 actions. Auto-switching to VisionAgent.")
+                self.tts_manager.speak("The planner couldn't generate a plan. Switching to vision mode automatically.")
+                return self.handle_desktop_vision(text, intent, parameters)
+
+            # Validate Plan
             validation = self.guard.validate_plan(plan)
             if not validation["valid"]:
                 logger.warning(f"Safety Gate blocked plan: {validation['reason']}")
                 self.tts_manager.speak(f"I cannot execute that plan. {validation['reason']}")
                 return f"Safety block: {validation['reason']}"
-            
-            # Save context
+
             self.last_desktop_plan = plan
-            
-            # 3. User Confirmation (Phase 1 rule: > 5 actions or high risk)
-            # ALWAYS require confirmation for now to test UI
-            action_count = len(plan.get("actions", []))
-            self.tts_manager.speak(f"I've created a plan with {action_count} actions. Please review it.")
-            
+            action_count = len(actions)
+            self.tts_manager.speak(f"I've created a plan with {action_count} steps. Say 'proceed' to run it, or 'vision mode' for the smart approach.")
+
             self.pending_automation_plan = plan
-            # Send UI Action
             self.last_ui_action = {
                 "type": "desktop_confirmation",
                 "data": plan
             }
-            
             return "Please confirm the automation plan."
-            
-            # 4. Execute Plan (MOVED TO CONFIRMATION FLOW)
-            # success = self._run_async_safely(self.executor.execute_plan(plan))
-            
-            # if success:
-            #     return "Desktop task executed successfully."
-            # else:
-            #     self.tts_manager.speak("Something went wrong during execution.")
-            #     return "Execution failed."
-                
+
         except Exception as e:
             logger.error(f"Error in desktop task: {e}")
-            self.tts_manager.speak("I encountered an error processing that task.")
-            return f"Error: {e}"
+            self.tts_manager.speak("I encountered an error. Switching to vision mode.")
+            return self.handle_desktop_vision(text, intent, parameters)
+
+    def handle_desktop_vision(self, text: str, intent: str, parameters: dict) -> str:
+        """
+        Executes a desktop goal using the VisionAgent screenshot-feedback loop.
+        This is the 'Claude computer use'-style execution path.
+        """
+        self.tts_manager.speak("Got it. I'll use my vision to figure out what to do on screen.")
+
+        # Strip vision mode trigger phrases from the goal
+        goal = text
+        for phrase in ["just do it", "do it now", "vision mode", "smart mode", "auto", "directly", "desktop task"]:
+            goal = goal.replace(phrase, "").strip()
+        if not goal:
+            goal = text
+
+        def on_step(step):
+            """Broadcast each step to UI via connection_manager."""
+            if self.connection_manager:
+                try:
+                    import asyncio
+                    data = {
+                        "type": "vision_step",
+                        "data": {
+                            "step": step.step_num,
+                            "thought": step.thought,
+                            "action": step.action,
+                            "params": step.params,
+                            "success": step.success,
+                        }
+                    }
+                    # Fire-and-forget broadcast
+                    asyncio.run_coroutine_threadsafe(
+                        self.connection_manager.broadcast(data),
+                        asyncio.get_event_loop()
+                    )
+                except Exception:
+                    pass
+
+        try:
+            result = self._run_async_safely(
+                self.executor.execute_with_vision(goal, on_step=on_step)
+            )
+
+            if result.success:
+                msg = f"Done! Completed '{goal}' in {result.total_steps} steps using {result.provider_used}."
+                self.tts_manager.speak("Task completed successfully.")
+            else:
+                msg = f"I wasn't able to complete that. {result.error}"
+                self.tts_manager.speak("I wasn't able to complete the task fully.")
+
+            # Send step trace to UI
+            self.last_ui_action = {
+                "type": "vision_result",
+                "data": {
+                    "goal": goal,
+                    "success": result.success,
+                    "steps": [
+                        {"step": s.step_num, "thought": s.thought, "action": s.action, "success": s.success}
+                        for s in result.steps
+                    ],
+                    "provider": result.provider_used,
+                }
+            }
+            return msg
+
+        except Exception as e:
+            logger.error(f"VisionAgent execution failed: {e}")
+            self.tts_manager.speak("Something went wrong with the vision automation.")
+            return f"Vision execution error: {e}"
+
+
 
 
     async def handle_browser_task(self, text: str, intent: str, parameters: dict) -> str:
@@ -577,7 +652,18 @@ class CommandProcessor:
 
         # PRIORITY: Check if user is responding to a Notion page selection prompt
         # This needs to be FIRST, before any other logic
-        
+
+        # ── VISION MODE GLOBAL INTERCEPT ─────────────────────────────────────
+        # Catch 'vision mode'/'just do it'/'auto' BEFORE intent classification
+        # so the LLM can't misclassify it as general_chat.
+        _VISION_TRIGGERS = ["vision mode", "just do it", "do it now", "smart mode", "use vision", "auto execute"]
+        if any(t in text for t in _VISION_TRIGGERS):
+            goal = self.last_desktop_goal or text
+            if self.last_desktop_goal:
+                logger.info("Vision-mode intercept: using stored goal: %s", goal)
+            return self.handle_desktop_vision(goal, "desktop_task", {})
+        # ─────────────────────────────────────────────────────────────────────
+
         # 0. Email Confirmation
         if self.email_handler.has_pending_interaction():
             result = self.email_handler.handle_interaction(text, extra_data)

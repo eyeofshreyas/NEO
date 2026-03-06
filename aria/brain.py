@@ -73,7 +73,7 @@ class AriaBrain:
                 # Lower temperature for local model to improve stability and coherence
                 self._llm_ollama = ChatOllama(model=self.local_model_name, base_url=self.ollama_base_url, temperature=0.3)
              except Exception as e:
-                 print(f"Error init Ollama: {e}")
+                 import logging; logging.getLogger("aria.brain").warning("Ollama init failed: %s", e)
         return self._llm_ollama
 
 
@@ -84,7 +84,7 @@ class AriaBrain:
                 from langchain_openai import ChatOpenAI
                 self._llm_gpt_4o = ChatOpenAI(model="gpt-4o", api_key=self.api_key, temperature=0.7)
              except Exception as e:
-                 print(f"Error init GPT-4o: {e}")
+                 import logging; logging.getLogger("aria.brain").warning("GPT-4o init failed: %s", e)
         return self._llm_gpt_4o
 
     @property
@@ -94,7 +94,7 @@ class AriaBrain:
                 from langchain_openai import ChatOpenAI
                 self._llm_gpt_4o_mini = ChatOpenAI(model="gpt-4o-mini", api_key=self.api_key, temperature=0.7)
              except Exception as e:
-                 print(f"Error init GPT-4o-mini: {e}")
+                 import logging; logging.getLogger("aria.brain").warning("GPT-4o-mini init failed: %s", e)
         return self._llm_gpt_4o_mini
 
     @property
@@ -104,7 +104,7 @@ class AriaBrain:
                 from langchain_openai import ChatOpenAI
                 self._llm_gpt_35_turbo = ChatOpenAI(model="gpt-3.5-turbo", api_key=self.api_key, temperature=0.7)
              except Exception as e:
-                 print(f"Error init GPT-3.5: {e}")
+                 import logging; logging.getLogger("aria.brain").warning("GPT-3.5-turbo init failed: %s", e)
         return self._llm_gpt_35_turbo
 
     @property
@@ -128,7 +128,7 @@ class AriaBrain:
                 from langchain_anthropic import ChatAnthropic
                 self._llm_claude_sonnet = ChatAnthropic(model="claude-3-5-sonnet-20240620", anthropic_api_key=self.anthropic_api_key, temperature=0.7)
             except Exception as e:
-                print(f"Error init Claude Sonnet: {e}")
+                import logging; logging.getLogger("aria.brain").warning("Claude Sonnet init failed: %s", e)
         return self._llm_claude_sonnet
 
     @property
@@ -138,7 +138,7 @@ class AriaBrain:
                 from langchain_anthropic import ChatAnthropic
                 self._llm_claude_haiku = ChatAnthropic(model="claude-3-haiku-20240307", anthropic_api_key=self.anthropic_api_key, temperature=0.7)
             except Exception as e:
-                print(f"Error init Claude Haiku: {e}")
+                import logging; logging.getLogger("aria.brain").warning("Claude Haiku init failed: %s", e)
         return self._llm_claude_haiku
 
     @property
@@ -148,7 +148,7 @@ class AriaBrain:
                 from langchain_anthropic import ChatAnthropic
                 self._llm_claude_opus_4_5 = ChatAnthropic(model="claude-3-opus-20240229", anthropic_api_key=self.anthropic_api_key, temperature=0.7)
             except Exception as e:
-                print(f"Error init Claude Opus: {e}")
+                import logging; logging.getLogger("aria.brain").warning("Claude Opus init failed: %s", e)
         return self._llm_claude_opus_4_5
 
     @property
@@ -163,27 +163,30 @@ class AriaBrain:
                 from langchain_google_genai import ChatGoogleGenerativeAI
                 self._llm_gemini = ChatGoogleGenerativeAI(model="gemini-pro", google_api_key=self.google_api_key, temperature=0.7, convert_system_message_to_human=True)
             except Exception as e:
-                print(f"Error init Gemini: {e}")
+                import logging; logging.getLogger("aria.brain").warning("Gemini init failed: %s", e)
         return self._llm_gemini
 
     def get_llm(self, model_name: str = "gpt-4o"):
         """Returns the requested LLM instance with fallback support."""
-        
+        import logging
+        _log = logging.getLogger("aria.brain")
+
         # 1. Check Internet Connection
         if not self._is_online():
-            print("Warning: No internet connection detected. Falling back to Local Ollama.")
+            _log.warning("No internet connection detected. Falling back to Local Ollama.")
             return self.llm_ollama
 
-        # Direct lookup to avoid triggering all properties
         llm = None
-        
-        # Override default request if it's the generic "gpt-4o" to use "gpt-4o-mini" by default (User Preference)
-        if model_name == "gpt-4o":
-            model_name = "gpt-4o-mini"
 
-        if model_name == "gpt-4o-mini":
+        # NOTE: "gpt-4o" is redirected to "gpt-4o-mini" as the user-preferred default.
+        # To force the full gpt-4o model, pass "gpt-4o-full" or use llm_gpt_4o directly.
+        if model_name in ("gpt-4o", "gpt-4o-mini"):
             llm = self.llm_gpt_4o_mini
-        elif model_name == "gpt-4o" or model_name == "openai": # Explicit fallback if mini fails or specifically asked (logic below handles exact match)
+            # If mini fails, escalate to full gpt-4o
+            if llm is None:
+                _log.warning("gpt-4o-mini not available, escalating to gpt-4o")
+                llm = self.llm_gpt_4o
+        elif model_name in ("gpt-4o-full", "openai"):
             llm = self.llm_gpt_4o
         elif model_name == "gpt-3.5-turbo":
             llm = self.llm_gpt_35_turbo
@@ -193,38 +196,37 @@ class AriaBrain:
             llm = self.llm_claude_haiku
         elif model_name == "claude-opus-4-5":
             llm = self.llm_claude_opus_4_5
-        elif model_name == "gemini" or model_name == "gemini-pro":
-             llm = self.llm_gemini
-        elif model_name == "local" or model_name == "ollama":
-             llm = self.llm_ollama
-        
+        elif model_name in ("gemini", "gemini-pro"):
+            llm = self.llm_gemini
+        elif model_name in ("local", "ollama"):
+            llm = self.llm_ollama
         # Dynamic Local Model Support (e.g. llama3.2-vision, qwen2.5-vl, moondream)
         elif any(x in model_name for x in ["vision", "llama", "qwen", "moondream"]):
-             try:
+            try:
                 from langchain_ollama import ChatOllama
                 return ChatOllama(model=model_name, base_url=self.ollama_base_url, temperature=0.3)
-             except Exception as e:
-                 print(f"Error creating dynamic Ollama model {model_name}: {e}")
-        
+            except Exception as e:
+                _log.warning("Dynamic Ollama model '%s' failed: %s", model_name, e)
+
         if llm:
             return llm
 
         # Smart Fallback (Try preferred models in order)
-        print(f"Model {model_name} not available, attempting fallback...")
-        
+        _log.warning("Model '%s' not available, attempting fallback...", model_name)
+
         fallback_order = [
             self.llm_gpt_4o_mini,  # Default Preferred
             self.llm_gpt_4o,
             self.llm_claude_sonnet,
             self.llm_gemini,
             self.llm_gpt_35_turbo,
-            self.llm_ollama # Final fallback
+            self.llm_ollama,  # Final fallback
         ]
-        
+
         for candidate in fallback_order:
             if candidate:
                 return candidate
-        
+
         return None
 
     def get_model_name_from_llm(self, llm) -> str:
@@ -896,8 +898,6 @@ CORE INSTRUCTIONS:
             
             response = llm.invoke([message])
             return response.content
-        except Exception as e:
-            return f"I encountered an error looking at that image: {e}"
         except Exception as e:
             return f"I encountered an error looking at that image: {e}"
 
