@@ -1,0 +1,1293 @@
+{
+  "lessons": [
+    {
+      "goal": "call to shreyas on whatsapp",
+      "goal_pattern": "call [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": true,
+      "total_steps": 22,
+      "timestamp": 1772773838.763308,
+      "working_actions": [
+        {
+          "step": 8,
+          "action": "click_text",
+          "params": {
+            "text": "whatsApp"
+          }
+        },
+        {
+          "step": 13,
+          "action": "click",
+          "params": {
+            "x": 0,
+            "y": 400
+          }
+        },
+        {
+          "step": 16,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 0
+          }
+        },
+        {
+          "step": 17,
+          "action": "click_text",
+          "params": {
+            "text": "Voice"
+          }
+        },
+        {
+          "step": 18,
+          "action": "done",
+          "params": {}
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 10,
+          "action": "click_ui",
+          "params": {
+            "name": "microphone icon"
+          }
+        },
+        {
+          "step": 11,
+          "action": "click_text",
+          "params": {
+            "text": "<"
+          }
+        },
+        {
+          "step": 12,
+          "action": "click_text",
+          "params": {
+            "text": "<"
+          }
+        },
+        {
+          "step": 14,
+          "action": "click",
+          "params": {
+            "x": 300,
+            "y": 400
+          }
+        },
+        {
+          "step": 15,
+          "action": "click",
+          "params": {
+            "x": 200,
+            "y": 400
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "SUCCESS using: click_text, click, press, done; these didn't work: click_text, click_ui, click; click_text was more reliable than click",
+      "coordinate_corrections": {
+        "WhatsApp": {
+          "actual_x": 90,
+          "actual_y": 24
+        },
+        "whatsApp": {
+          "actual_x": 90,
+          "actual_y": 24
+        },
+        "Voice": {
+          "actual_x": 1787,
+          "actual_y": 482
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 600
+          },
+          "thought": "I see the chat with 'Shreyas' is open. There is a microphone icon visible, which"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 600
+          },
+          "thought": "I see a microphone icon in the chat with 'Shreyas'. This is typically used for c"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1000,
+            "y": 1000
+          },
+          "thought": "I see the WhatsApp icon in the taskbar at the bottom of the screen. I'll click i"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "whatsApp"
+          },
+          "thought": "I see 'whatsApp' in the top left of the screen. Clicking this might help to call"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 0,
+            "y": 400
+          },
+          "thought": "I see the WhatsApp chat interface with a back arrow on the left. The arrow symbo"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 0
+          },
+          "thought": "I see the chat with Shreyas open. There is a call icon visible near the top righ"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "Voice"
+          },
+          "thought": "I see 'Voice' beside Shreyas's contact name. This should initiate a voice call."
+        }
+      ]
+    },
+    {
+      "goal": "call to shreyas on whatsapp",
+      "goal_pattern": "call [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": false,
+      "total_steps": 24,
+      "timestamp": 1772774181.2654889,
+      "working_actions": [
+        {
+          "step": 4,
+          "action": "click",
+          "params": {
+            "x": 60,
+            "y": 1000
+          }
+        },
+        {
+          "step": 5,
+          "action": "press",
+          "params": {
+            "key": "win"
+          }
+        },
+        {
+          "step": 6,
+          "action": "click_text",
+          "params": {
+            "text": "Shreyas"
+          }
+        },
+        {
+          "step": 7,
+          "action": "click",
+          "params": {
+            "x": 1600,
+            "y": 200
+          }
+        },
+        {
+          "step": 8,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 200
+          }
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 16,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 100
+          }
+        },
+        {
+          "step": 17,
+          "action": "click_text",
+          "params": {
+            "text": "WhatsApp"
+          }
+        },
+        {
+          "step": 18,
+          "action": "click_text",
+          "params": {
+            "text": "WhatsApp"
+          }
+        },
+        {
+          "step": 19,
+          "action": "click_text",
+          "params": {
+            "text": "WhatsApp"
+          }
+        },
+        {
+          "step": 20,
+          "action": "click_text",
+          "params": {
+            "text": "WhatsApp"
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "FAILED; these didn't work: click_text, click, click_element; click_text was more reliable than click",
+      "coordinate_corrections": {
+        "=f6i": {
+          "actual_x": 776,
+          "actual_y": 851
+        },
+        "Shreyas": {
+          "actual_x": 197,
+          "actual_y": 155
+        },
+        "WhatsApp": {
+          "actual_x": 91,
+          "actual_y": 24
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "Opened 'whatsapp' via Windows Search."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "=f6i"
+          },
+          "thought": "Forced action: clicking OCR text '=f6i'"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 60,
+            "y": 1000
+          },
+          "thought": "I see the taskbar with the WhatsApp icon at the bottom. The previous steps indic"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "The OCR text indicates we are not on the WhatsApp screen but instead in an IDE o"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "Shreyas"
+          },
+          "thought": "I see the contact 'Shreyas'. There is no direct call icon visible. The 'Shreyas'"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1600,
+            "y": 200
+          },
+          "thought": "I see a chat window open for 'Shreyas'. The voice call icon is visible near the "
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 200
+          },
+          "thought": "I see the chat window open for 'Shreyas' and the voice call icon is visible near"
+        }
+      ]
+    },
+    {
+      "goal": "call to shreyas on whatsapp",
+      "goal_pattern": "call [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": true,
+      "total_steps": 7,
+      "timestamp": 1772774757.0324655,
+      "working_actions": [
+        {
+          "step": -3,
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          }
+        },
+        {
+          "step": -4,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        },
+        {
+          "step": -5,
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          }
+        },
+        {
+          "step": -6,
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          }
+        },
+        {
+          "step": 1,
+          "action": "click_text",
+          "params": {
+            "text": "Unread"
+          }
+        }
+      ],
+      "failed_actions": [],
+      "escape_strategies_used": [],
+      "key_lesson": "SUCCESS using: click_text, click, press",
+      "coordinate_corrections": {
+        "Unread": {
+          "actual_x": 216,
+          "actual_y": 212
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "Opened 'whatsapp' via Windows Search."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          },
+          "thought": "Click the phone icon to open call dropdown"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          },
+          "thought": "Click the green 'Voice' button"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "Unread"
+          },
+          "thought": "Forced action: clicking OCR text 'Unread'"
+        }
+      ]
+    },
+    {
+      "goal": "call to shreyas on whatsapp",
+      "goal_pattern": "call [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": true,
+      "total_steps": 16,
+      "timestamp": 1772774949.7173414,
+      "working_actions": [
+        {
+          "step": -5,
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          }
+        },
+        {
+          "step": -6,
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          }
+        },
+        {
+          "step": 2,
+          "action": "click",
+          "params": {
+            "x": 200,
+            "y": 800
+          }
+        },
+        {
+          "step": 9,
+          "action": "click",
+          "params": {
+            "x": 1787,
+            "y": 482
+          }
+        },
+        {
+          "step": 10,
+          "action": "done",
+          "params": {}
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 4,
+          "action": "click_text",
+          "params": {
+            "text": "call to shreyas on whatsapp"
+          }
+        },
+        {
+          "step": 5,
+          "action": "click_text",
+          "params": {
+            "text": "call to shreyas on whatsapp"
+          }
+        },
+        {
+          "step": 6,
+          "action": "click_text",
+          "params": {
+            "text": "Call to shreyas on whatsapp"
+          }
+        },
+        {
+          "step": 7,
+          "action": "click_text",
+          "params": {
+            "text": "WhatsApp"
+          }
+        },
+        {
+          "step": 8,
+          "action": "click_text",
+          "params": {
+            "text": "Voice"
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "SUCCESS using: done, click, press; these didn't work: click_text",
+      "coordinate_corrections": {
+        "WhatsApp": {
+          "actual_x": 90,
+          "actual_y": 24
+        },
+        "Voice": {
+          "actual_x": 1787,
+          "actual_y": 482
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "Opened 'whatsapp' via Windows Search."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          },
+          "thought": "Click the phone icon to open call dropdown"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          },
+          "thought": "Click the green 'Voice' button"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 200,
+            "y": 800
+          },
+          "thought": "I see 'Call to shreyas on whatsapp' near (200,800). This is the target button to"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1787,
+            "y": 482
+          },
+          "thought": "I see 'Voice' next to the person's contact info, which is likely for initiating "
+        }
+      ]
+    },
+    {
+      "goal": "call to shreyas on whatsapp",
+      "goal_pattern": "call [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": true,
+      "total_steps": 12,
+      "timestamp": 1772775071.346518,
+      "working_actions": [
+        {
+          "step": -3,
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          }
+        },
+        {
+          "step": -4,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        },
+        {
+          "step": -5,
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          }
+        },
+        {
+          "step": -6,
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          }
+        },
+        {
+          "step": 6,
+          "action": "done",
+          "params": {}
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 1,
+          "action": "click_text",
+          "params": {
+            "text": "inasshop"
+          }
+        },
+        {
+          "step": 2,
+          "action": "click_text",
+          "params": {
+            "text": "inasshop"
+          }
+        },
+        {
+          "step": 3,
+          "action": "click",
+          "params": {
+            "x": 1700,
+            "y": 500
+          }
+        },
+        {
+          "step": 4,
+          "action": "click",
+          "params": {
+            "x": 1600,
+            "y": 600
+          }
+        },
+        {
+          "step": 5,
+          "action": "click_text",
+          "params": {
+            "text": "whatsrp"
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "SUCCESS using: done, click, press; these didn't work: click_text, click",
+      "coordinate_corrections": {},
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "Opened 'whatsapp' via Windows Search."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1497,
+            "y": 43
+          },
+          "thought": "Click the phone icon to open call dropdown"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1209,
+            "y": 172
+          },
+          "thought": "Click the green 'Voice' button"
+        }
+      ]
+    },
+    {
+      "goal": "msg to shreyas on whatsapp",
+      "goal_pattern": "msg [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": false,
+      "total_steps": 26,
+      "timestamp": 1772784419.1748314,
+      "working_actions": [
+        {
+          "step": 1,
+          "action": "press",
+          "params": {
+            "key": "win"
+          }
+        },
+        {
+          "step": 2,
+          "action": "click",
+          "params": {
+            "x": 800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 4,
+          "action": "click",
+          "params": {
+            "x": 1200,
+            "y": 1000
+          }
+        },
+        {
+          "step": 5,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 20,
+          "action": "click",
+          "params": {
+            "x": 1820,
+            "y": 1050
+          }
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 15,
+          "action": "click",
+          "params": {
+            "x": 1400,
+            "y": 1000
+          }
+        },
+        {
+          "step": 16,
+          "action": "click",
+          "params": {
+            "x": 1400,
+            "y": 1000
+          }
+        },
+        {
+          "step": 17,
+          "action": "click_text",
+          "params": {
+            "text": "+ @ Type a message"
+          }
+        },
+        {
+          "step": 18,
+          "action": "type",
+          "params": {
+            "text": "Hello Shreyas, how are you?"
+          }
+        },
+        {
+          "step": 19,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "FAILED; these didn't work: click_text, type, click",
+      "coordinate_corrections": {
+        "WhatsApp": {
+          "actual_x": 89,
+          "actual_y": 23
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1248,
+            "y": 1026
+          },
+          "thought": "Click the message input box"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Press Enter to send"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "The current window shows Photopea and not WhatsApp. I need to open WhatsApp."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 800,
+            "y": 1000
+          },
+          "thought": "I see 'Type a message' in the OCR text. The cursor needs to be placed in the mes"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1200,
+            "y": 1000
+          },
+          "thought": "I see 'Type a message'. The target element is near grid (1200, 1000)."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the WhatsApp icon in the taskbar near grid (1800,1000)."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1820,
+            "y": 1050
+          },
+          "thought": "I see the message 'Hello Shreyas, how are you?' in the input area near '+ @' and"
+        }
+      ]
+    },
+    {
+      "goal": "msg to shreyas on whatsapp",
+      "goal_pattern": "msg [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": false,
+      "total_steps": 8,
+      "timestamp": 1772784580.2202654,
+      "working_actions": [
+        {
+          "step": -4,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        },
+        {
+          "step": -5,
+          "action": "click",
+          "params": {
+            "x": 1248,
+            "y": 1026
+          }
+        },
+        {
+          "step": -6,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        },
+        {
+          "step": 1,
+          "action": "press",
+          "params": {
+            "key": "win"
+          }
+        },
+        {
+          "step": 2,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        }
+      ],
+      "failed_actions": [],
+      "escape_strategies_used": [],
+      "key_lesson": "FAILED",
+      "coordinate_corrections": {},
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "Opened 'whatsapp' via Windows Search."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win+up"
+          },
+          "thought": "Maximized active window."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "ctrl+f"
+          },
+          "thought": "Searched for contact 'shreyas'."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Opened 'shreyas' chat/profile."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1248,
+            "y": 1026
+          },
+          "thought": "Click the message input box"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Press Enter to send"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "win"
+          },
+          "thought": "I see Photopea open, not WhatsApp. The task is to send a message on WhatsApp."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the message input box and the send button on WhatsApp. The send button is "
+        }
+      ]
+    },
+    {
+      "goal": "msg to shreyas on whatsapp",
+      "goal_pattern": "msg [PERSON] on whatsapp",
+      "app": "whatsapp",
+      "success": false,
+      "total_steps": 26,
+      "timestamp": 1772784890.480661,
+      "working_actions": [
+        {
+          "step": 6,
+          "action": "click",
+          "params": {
+            "x": 1400,
+            "y": 1000
+          }
+        },
+        {
+          "step": 8,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 11,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        },
+        {
+          "step": 12,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 18,
+          "action": "press",
+          "params": {
+            "key": "enter"
+          }
+        }
+      ],
+      "failed_actions": [
+        {
+          "step": 15,
+          "action": "click",
+          "params": {
+            "x": 300,
+            "y": 300
+          }
+        },
+        {
+          "step": 16,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 17,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        },
+        {
+          "step": 19,
+          "action": "type",
+          "params": {
+            "text": "msg to shreyas on whatsapp"
+          }
+        },
+        {
+          "step": 20,
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          }
+        }
+      ],
+      "escape_strategies_used": [],
+      "key_lesson": "FAILED; these didn't work: click_text, type, click; click_text was more reliable than click",
+      "coordinate_corrections": {
+        "Type a message": {
+          "actual_x": 756,
+          "actual_y": 695
+        },
+        "File": {
+          "actual_x": 66,
+          "actual_y": 22
+        },
+        "WhatsApp": {
+          "actual_x": 90,
+          "actual_y": 23
+        }
+      },
+      "action_sequence": [
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Press Enter to send"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "Type a message"
+          },
+          "thought": "I see 'Type a message' in the OCR text. The target element is near grid (600,100"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the message 'msg to shreyas on whatsapp' ready to be sent and the send but"
+        },
+        {
+          "action": "click_text",
+          "params": {
+            "text": "File"
+          },
+          "thought": "Forced action: clicking OCR text 'File'"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the message 'msg to shreyas on whatsapp' ready to be sent and the send but"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1400,
+            "y": 1000
+          },
+          "thought": "I see the WhatsApp icon on the taskbar near grid (1400,1000). Clicking this will"
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the send button (arrow icon) near grid (1800,1000)."
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Stuck clicking send button. Pressed Enter to send message."
+        },
+        {
+          "action": "click",
+          "params": {
+            "x": 1800,
+            "y": 1000
+          },
+          "thought": "I see the send button (arrow icon) near grid (1800,1000). It seems that the clic"
+        },
+        {
+          "action": "press",
+          "params": {
+            "key": "enter"
+          },
+          "thought": "Stuck clicking send button. Pressed Enter to send message."
+        }
+      ]
+    },
+    {
+      "goal": "msg to shreyas on whatsap \"hi how are you ?\"",
+      "goal_pattern": "msg [PERSON] on whatsap [MESSAGE]",
+      "app": "",
+      "success": true,
+      "total_steps": 1,
+      "timestamp": 1772784933.93009,
+      "working_actions": [
+        {
+          "step": 1,
+          "action": "done",
+          "params": {}
+        }
+      ],
+      "failed_actions": [],
+      "escape_strategies_used": [],
+      "key_lesson": "SUCCESS using: done",
+      "coordinate_corrections": {},
+      "action_sequence": []
+    }
+  ],
+  "layout_corrections": {
+    "whatsapp": {
+      "WhatsApp": {
+        "actual_x": 90,
+        "actual_y": 23
+      },
+      "whatsApp": {
+        "actual_x": 90,
+        "actual_y": 24
+      },
+      "Voice": {
+        "actual_x": 1787,
+        "actual_y": 482
+      },
+      "=f6i": {
+        "actual_x": 776,
+        "actual_y": 851
+      },
+      "Shreyas": {
+        "actual_x": 197,
+        "actual_y": 155
+      },
+      "Unread": {
+        "actual_x": 216,
+        "actual_y": 212
+      },
+      "Type a message": {
+        "actual_x": 756,
+        "actual_y": 695
+      },
+      "File": {
+        "actual_x": 66,
+        "actual_y": 22
+      }
+    }
+  },
+  "app_tips": {
+    "whatsapp": [
+      "SUCCESS using: click_text, click, press, done; these didn't work: click_text, click_ui, click; click_text was more reliable than click",
+      "FAILED; these didn't work: click_text, click, click_element; click_text was more reliable than click",
+      "SUCCESS using: click_text, click, press",
+      "SUCCESS using: done, click, press; these didn't work: click_text",
+      "SUCCESS using: done, click, press; these didn't work: click_text, click",
+      "FAILED; these didn't work: click_text, type, click",
+      "FAILED",
+      "FAILED; these didn't work: click_text, type, click; click_text was more reliable than click"
+    ]
+  }
+}

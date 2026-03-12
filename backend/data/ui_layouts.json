@@ -1,0 +1,592 @@
+{
+    "_description": "Pre-trained UI element positions for known apps. Coordinates are relative (0.0-1.0) to screen size, so they work at any resolution. The agent uses these to skip LLM coordinate guessing and click directly.",
+    "whatsapp": {
+        "app_name": "WhatsApp",
+        "elements": {
+            "search_bar": {
+                "rx": 0.15,
+                "ry": 0.06,
+                "description": "Search/filter chat list",
+                "ocr_hint": "Search"
+            },
+            "new_chat": {
+                "rx": 0.28,
+                "ry": 0.06,
+                "description": "Start a new chat/conversation",
+                "ocr_hint": "New chat"
+            },
+            "chat_list_area": {
+                "rx": 0.15,
+                "ry": 0.50,
+                "description": "Chat list panel (left side)"
+            },
+            "profile_icon": {
+                "rx": 0.03,
+                "ry": 0.06,
+                "description": "User profile/settings"
+            },
+            "voice_call_icon": {
+                "rx": 0.78,
+                "ry": 0.04,
+                "description": "Phone icon — opens call dropdown with Voice/Video buttons",
+                "ocr_hint": "call"
+            },
+            "video_call_dropdown": {
+                "rx": 0.83,
+                "ry": 0.04,
+                "description": "Video call dropdown arrow (next to phone icon)"
+            },
+            "search_icon": {
+                "rx": 0.90,
+                "ry": 0.04,
+                "description": "Search icon in chat header (magnifying glass)"
+            },
+            "menu_dots": {
+                "rx": 0.95,
+                "ry": 0.04,
+                "description": "Three dot menu (top right of chat)"
+            },
+            "contact_name": {
+                "rx": 0.55,
+                "ry": 0.04,
+                "description": "Name of current chat contact (top-center)"
+            },
+            "chat_area": {
+                "rx": 0.65,
+                "ry": 0.50,
+                "description": "Message display area (center of chat)"
+            },
+            "message_input": {
+                "rx": 0.65,
+                "ry": 0.95,
+                "description": "Type a message input box (bottom of chat)",
+                "ocr_hint": "Type a message"
+            },
+            "send_button": {
+                "rx": 0.97,
+                "ry": 0.95,
+                "description": "Send message button (bottom-right)"
+            },
+            "attach_button": {
+                "rx": 0.42,
+                "ry": 0.95,
+                "description": "Attach file/media button"
+            },
+            "emoji_button": {
+                "rx": 0.40,
+                "ry": 0.95,
+                "description": "Emoji picker button"
+            },
+            "back_button": {
+                "rx": 0.35,
+                "ry": 0.04,
+                "description": "Go back to chat list"
+            },
+            "voice_button_in_dropdown": {
+                "rx": 0.63,
+                "ry": 0.16,
+                "description": "Green 'Voice' button inside the call dropdown popup"
+            },
+            "video_button_in_dropdown": {
+                "rx": 0.78,
+                "ry": 0.16,
+                "description": "Green 'Video' button inside the call dropdown popup"
+            }
+        },
+        "tips": [
+            "Ctrl+F opens the search/filter bar for finding contacts",
+            "The chat list is on the LEFT side, the active chat is on the RIGHT side",
+            "To call: click the phone icon (voice_call_icon) at top-right → a dropdown appears with Voice and Video buttons → click Voice",
+            "To video call: click the phone icon → click the Video button in the dropdown",
+            "To send: click message_input, type text, then press Enter",
+            "The phone icon is at ~78% from left, ~4% from top of the window",
+            "Group chats show member count under the group name — avoid these when looking for direct contacts"
+        ],
+        "task_recipes": {
+            "voice_call": {
+                "description": "Make a voice call to someone on WhatsApp",
+                "trigger_words": [
+                    "call",
+                    "voice call",
+                    "ring",
+                    "phone"
+                ],
+                "steps": [
+                    {
+                        "action": "click_element",
+                        "element": "voice_call_icon",
+                        "wait": 1.5,
+                        "description": "Click the phone icon to open call dropdown"
+                    },
+                    {
+                        "action": "click_element",
+                        "element": "voice_button_in_dropdown",
+                        "wait": 2.0,
+                        "description": "Click the green 'Voice' button"
+                    }
+                ]
+            },
+            "video_call": {
+                "description": "Make a video call to someone on WhatsApp",
+                "trigger_words": [
+                    "video call",
+                    "video"
+                ],
+                "steps": [
+                    {
+                        "action": "click_element",
+                        "element": "voice_call_icon",
+                        "wait": 1.5,
+                        "description": "Click the phone icon to open call dropdown"
+                    },
+                    {
+                        "action": "click_element",
+                        "element": "video_button_in_dropdown",
+                        "wait": 2.0,
+                        "description": "Click the green 'Video' button"
+                    }
+                ]
+            },
+            "send_message": {
+                "description": "Send a text message to someone on WhatsApp",
+                "trigger_words": [
+                    "send",
+                    "message",
+                    "msg",
+                    "text",
+                    "say",
+                    "write",
+                    "tell"
+                ],
+                "steps": [
+                    {
+                        "action": "click_element",
+                        "element": "message_input",
+                        "wait": 0.5,
+                        "description": "Click the message input box"
+                    },
+                    {
+                        "action": "type_message",
+                        "wait": 0.3,
+                        "description": "Type the message"
+                    },
+                    {
+                        "action": "press_key",
+                        "key": "enter",
+                        "wait": 1.0,
+                        "description": "Press Enter to send"
+                    }
+                ]
+            }
+        }
+    },
+    "telegram": {
+        "app_name": "Telegram",
+        "elements": {
+            "search_bar": {
+                "rx": 0.15,
+                "ry": 0.06,
+                "description": "Search contacts/chats",
+                "ocr_hint": "Search"
+            },
+            "hamburger_menu": {
+                "rx": 0.03,
+                "ry": 0.06,
+                "description": "Menu (hamburger icon)"
+            },
+            "chat_list_area": {
+                "rx": 0.15,
+                "ry": 0.50,
+                "description": "Chat list panel (left side)"
+            },
+            "voice_call": {
+                "rx": 0.90,
+                "ry": 0.04,
+                "description": "Voice call button"
+            },
+            "video_call": {
+                "rx": 0.85,
+                "ry": 0.04,
+                "description": "Video call button"
+            },
+            "message_input": {
+                "rx": 0.65,
+                "ry": 0.95,
+                "description": "Message input box",
+                "ocr_hint": "Write a message"
+            },
+            "send_button": {
+                "rx": 0.97,
+                "ry": 0.95,
+                "description": "Send button (bottom-right)"
+            },
+            "attach_button": {
+                "rx": 0.42,
+                "ry": 0.95,
+                "description": "Attach file button"
+            }
+        },
+        "tips": [
+            "Ctrl+F opens search in current chat, Ctrl+K opens global search",
+            "Chat list is LEFT, active chat is RIGHT"
+        ]
+    },
+    "chrome": {
+        "app_name": "Google Chrome",
+        "elements": {
+            "address_bar": {
+                "rx": 0.50,
+                "ry": 0.04,
+                "description": "URL/address bar (omnibox)",
+                "ocr_hint": "Search Google"
+            },
+            "new_tab": {
+                "rx": 0.30,
+                "ry": 0.02,
+                "description": "New tab button (+)"
+            },
+            "back_button": {
+                "rx": 0.03,
+                "ry": 0.04,
+                "description": "Navigate back"
+            },
+            "forward_button": {
+                "rx": 0.05,
+                "ry": 0.04,
+                "description": "Navigate forward"
+            },
+            "refresh_button": {
+                "rx": 0.07,
+                "ry": 0.04,
+                "description": "Reload page"
+            },
+            "bookmark_star": {
+                "rx": 0.90,
+                "ry": 0.04,
+                "description": "Bookmark current page"
+            },
+            "menu_dots": {
+                "rx": 0.97,
+                "ry": 0.04,
+                "description": "Chrome menu (three dots)"
+            },
+            "tab_area": {
+                "rx": 0.15,
+                "ry": 0.02,
+                "description": "Tab strip"
+            },
+            "page_content": {
+                "rx": 0.50,
+                "ry": 0.50,
+                "description": "Main page content area"
+            }
+        },
+        "tips": [
+            "Ctrl+L selects the address bar",
+            "Ctrl+T opens a new tab",
+            "Ctrl+W closes current tab"
+        ]
+    },
+    "edge": {
+        "app_name": "Microsoft Edge",
+        "elements": {
+            "address_bar": {
+                "rx": 0.50,
+                "ry": 0.04,
+                "description": "URL/address bar",
+                "ocr_hint": "Search or enter web address"
+            },
+            "new_tab": {
+                "rx": 0.30,
+                "ry": 0.02,
+                "description": "New tab button (+)"
+            },
+            "back_button": {
+                "rx": 0.03,
+                "ry": 0.04,
+                "description": "Navigate back"
+            },
+            "menu_dots": {
+                "rx": 0.97,
+                "ry": 0.04,
+                "description": "Edge menu (three dots)"
+            },
+            "page_content": {
+                "rx": 0.50,
+                "ry": 0.50,
+                "description": "Main page content area"
+            }
+        },
+        "tips": [
+            "Ctrl+L selects the address bar",
+            "Ctrl+T opens a new tab"
+        ]
+    },
+    "spotify": {
+        "app_name": "Spotify",
+        "elements": {
+            "search_icon": {
+                "rx": 0.05,
+                "ry": 0.15,
+                "description": "Search icon in sidebar",
+                "ocr_hint": "Search"
+            },
+            "search_bar": {
+                "rx": 0.30,
+                "ry": 0.06,
+                "description": "Search input field"
+            },
+            "home_icon": {
+                "rx": 0.05,
+                "ry": 0.08,
+                "description": "Home button in sidebar",
+                "ocr_hint": "Home"
+            },
+            "library_icon": {
+                "rx": 0.05,
+                "ry": 0.22,
+                "description": "Your Library in sidebar",
+                "ocr_hint": "Library"
+            },
+            "play_button": {
+                "rx": 0.50,
+                "ry": 0.96,
+                "description": "Play/Pause button (bottom center)"
+            },
+            "next_button": {
+                "rx": 0.55,
+                "ry": 0.96,
+                "description": "Next track"
+            },
+            "prev_button": {
+                "rx": 0.45,
+                "ry": 0.96,
+                "description": "Previous track"
+            },
+            "volume_slider": {
+                "rx": 0.90,
+                "ry": 0.96,
+                "description": "Volume control (bottom right)"
+            },
+            "shuffle_button": {
+                "rx": 0.40,
+                "ry": 0.96,
+                "description": "Shuffle toggle"
+            },
+            "repeat_button": {
+                "rx": 0.60,
+                "ry": 0.96,
+                "description": "Repeat toggle"
+            },
+            "content_area": {
+                "rx": 0.55,
+                "ry": 0.50,
+                "description": "Main content area"
+            }
+        },
+        "tips": [
+            "Ctrl+L focuses the search bar",
+            "Space toggles play/pause",
+            "Sidebar is on the LEFT with Home, Search, Library"
+        ]
+    },
+    "file_explorer": {
+        "app_name": "File Explorer",
+        "elements": {
+            "address_bar": {
+                "rx": 0.50,
+                "ry": 0.06,
+                "description": "Path/address bar"
+            },
+            "search_bar": {
+                "rx": 0.85,
+                "ry": 0.06,
+                "description": "Search box (top right)",
+                "ocr_hint": "Search"
+            },
+            "nav_pane": {
+                "rx": 0.12,
+                "ry": 0.50,
+                "description": "Navigation pane (left sidebar)"
+            },
+            "content_area": {
+                "rx": 0.60,
+                "ry": 0.50,
+                "description": "File/folder listing area"
+            },
+            "back_button": {
+                "rx": 0.03,
+                "ry": 0.06,
+                "description": "Navigate back"
+            },
+            "up_button": {
+                "rx": 0.06,
+                "ry": 0.06,
+                "description": "Navigate up one folder"
+            }
+        },
+        "tips": [
+            "Alt+D or Ctrl+L focuses the address bar",
+            "F2 renames selected file"
+        ]
+    },
+    "notepad": {
+        "app_name": "Notepad",
+        "elements": {
+            "text_area": {
+                "rx": 0.50,
+                "ry": 0.50,
+                "description": "Main text editing area"
+            },
+            "file_menu": {
+                "rx": 0.03,
+                "ry": 0.03,
+                "description": "File menu",
+                "ocr_hint": "File"
+            },
+            "edit_menu": {
+                "rx": 0.08,
+                "ry": 0.03,
+                "description": "Edit menu",
+                "ocr_hint": "Edit"
+            },
+            "tab_bar": {
+                "rx": 0.15,
+                "ry": 0.06,
+                "description": "Tab strip for open files"
+            }
+        },
+        "tips": [
+            "Ctrl+S saves, Ctrl+N creates new file",
+            "Ctrl+F opens find dialog"
+        ]
+    },
+    "vscode": {
+        "app_name": "Visual Studio Code",
+        "elements": {
+            "explorer_icon": {
+                "rx": 0.02,
+                "ry": 0.10,
+                "description": "File Explorer in sidebar"
+            },
+            "search_icon": {
+                "rx": 0.02,
+                "ry": 0.15,
+                "description": "Search in sidebar"
+            },
+            "terminal_area": {
+                "rx": 0.50,
+                "ry": 0.85,
+                "description": "Integrated terminal (bottom)"
+            },
+            "editor_area": {
+                "rx": 0.55,
+                "ry": 0.40,
+                "description": "Code editor area"
+            },
+            "command_palette": {
+                "rx": 0.50,
+                "ry": 0.06,
+                "description": "Command palette (Ctrl+Shift+P)"
+            }
+        },
+        "tips": [
+            "Ctrl+Shift+P opens command palette",
+            "Ctrl+` toggles terminal",
+            "Ctrl+P quick-opens files"
+        ]
+    },
+    "teams": {
+        "app_name": "Microsoft Teams",
+        "elements": {
+            "search_bar": {
+                "rx": 0.50,
+                "ry": 0.03,
+                "description": "Search bar",
+                "ocr_hint": "Search"
+            },
+            "chat_icon": {
+                "rx": 0.03,
+                "ry": 0.15,
+                "description": "Chat section in sidebar",
+                "ocr_hint": "Chat"
+            },
+            "teams_icon": {
+                "rx": 0.03,
+                "ry": 0.20,
+                "description": "Teams/channels in sidebar",
+                "ocr_hint": "Teams"
+            },
+            "calendar_icon": {
+                "rx": 0.03,
+                "ry": 0.25,
+                "description": "Calendar in sidebar",
+                "ocr_hint": "Calendar"
+            },
+            "message_input": {
+                "rx": 0.60,
+                "ry": 0.90,
+                "description": "Message compose box",
+                "ocr_hint": "Type a new message"
+            },
+            "send_button": {
+                "rx": 0.95,
+                "ry": 0.90,
+                "description": "Send message button"
+            },
+            "voice_call": {
+                "rx": 0.90,
+                "ry": 0.04,
+                "description": "Start audio call"
+            },
+            "video_call": {
+                "rx": 0.85,
+                "ry": 0.04,
+                "description": "Start video call"
+            }
+        },
+        "tips": [
+            "Ctrl+Shift+M toggles mute in a call",
+            "Ctrl+E focuses search bar"
+        ]
+    },
+    "discord": {
+        "app_name": "Discord",
+        "elements": {
+            "server_list": {
+                "rx": 0.03,
+                "ry": 0.50,
+                "description": "Server list (far left)"
+            },
+            "channel_list": {
+                "rx": 0.12,
+                "ry": 0.50,
+                "description": "Channel list"
+            },
+            "search_bar": {
+                "rx": 0.85,
+                "ry": 0.03,
+                "description": "Search bar (top right)"
+            },
+            "message_input": {
+                "rx": 0.55,
+                "ry": 0.95,
+                "description": "Message input box",
+                "ocr_hint": "Message"
+            },
+            "voice_connect": {
+                "rx": 0.12,
+                "ry": 0.92,
+                "description": "Voice channel connect area"
+            },
+            "user_area": {
+                "rx": 0.12,
+                "ry": 0.97,
+                "description": "User settings/profile (bottom left)"
+            }
+        },
+        "tips": [
+            "Ctrl+K opens quick switcher to jump to channels/DMs"
+        ]
+    }
+}

@@ -89,7 +89,9 @@ Respond ONLY with valid JSON, no markdown, no extra text:
 }
 
 == AVAILABLE ACTIONS (in order of preference) ==
-- click_text:   { "text": "<visible_text>" }                 — PREFERRED: click on a text/label found via OCR
+- click_ui:     { "name": "<element_name>" }                 — BEST: click via Windows Accessibility API (100% accurate)
+- click_element: { "app": "<app>", "element": "<name>" }     — FAST: click a known UI element by pre-trained position
+- click_text:   { "text": "<visible_text>" }                 — click on a text/label found via OCR
 - click:        { "x": <int>, "y": <int> }                  — left-click at pixel (use grid labels!)
 - double_click: { "x": <int>, "y": <int> }                  — double-click
 - right_click:  { "x": <int>, "y": <int> }                  — right-click
@@ -100,16 +102,20 @@ Respond ONLY with valid JSON, no markdown, no extra text:
 - done:         {}                                            — ONLY when goal is visually confirmed
 
 == CRITICAL RULES ==
-1. PREFER click_text over click whenever the target has visible text.
-   Example: to click a button labeled "Send", use click_text {"text": "Send"} NOT click {x,y}.
-2. ONLY reference text/elements that appear in the OCR dump. If it's not in the dump, it's not on screen.
+1. PREFER click_ui > click_element > click_text > click (most reliable first).
+   If LIVE UI ELEMENTS section lists your target, you MUST use click_ui. No exceptions.
+   Example: to click a button labeled "Send", use: click_ui {"name": "Send"}
+2. ONLY reference text/elements that appear in the OCR dump or LIVE UI ELEMENTS. If it's not listed, it's not on screen.
 3. VERIFY before acting: quote the EXACT text you see from the OCR dump in your thought.
-4. NEVER assume an action worked — always verify in the NEXT screenshot.
-5. Only say "done" when you can SEE the completed result on screen.
+4. NEVER use 'screenshot' two times in a row. After observing, you MUST act.
+5. Only say 'done' when you can SEE the completed result on screen IN THE TARGET APP (not in Aria's window).
 6. If you don't see the expected app, use Windows Search: press 'win', then type the app name.
-7. If clicking a coordinate fails twice, switch to click_text or press 'enter' instead.
+7. If clicking a coordinate fails (NO change), NEVER click the same area again. Use click_ui or click_text instead.
 8. NEVER output anything outside the JSON block.
-9. When an action doesn't change the screen (you'll be told), try a COMPLETELY DIFFERENT approach.
+9. When told 'NO change detected', the last action FAILED. Try a COMPLETELY DIFFERENT action and coordinates.
+10. BE DECISIVE — act immediately, do not take extra screenshots to 'observe'. You already have OCR text and UI elements.
+11. If LIVE UI ELEMENTS are available, ALWAYS prefer click_ui over coordinate clicking.
+12. If you see 'Aria' or 'Aria - AI Assistant' in the title bar, you are looking at ARIA'S OWN WINDOW, NOT the target app. The task is NOT done. You must switch to the target app first.
 """
 
     def __init__(self, name: str, call_fn: Callable[[str, str], str]):
@@ -309,6 +315,116 @@ class VisionAgent:
 
         self._provider: Optional[VisionProvider] = None
 
+        # Load pre-trained UI layout knowledge
+        self._ui_layouts: dict = {}
+        self._load_ui_layouts()
+
+        # Vision learning memory — remembers past successes and failures
+        from aria.agent.vision_memory import VisionMemory
+        self._memory = VisionMemory()
+
+        # Windows UI Automation (pywinauto) — exact element detection
+        # Wrapped in try/except: COM issues must never crash the agent
+        try:
+            from aria.agent.ui_automation import UIAutomation
+            self._uia = UIAutomation()
+        except Exception as e:
+            logger.warning("UIAutomation init failed (non-fatal): %s", e)
+            self._uia = None
+
+    # ------------------------------------------------------------------
+    # UI Layout Knowledge Base
+    # ------------------------------------------------------------------
+
+    def _load_ui_layouts(self):
+        """Load pre-trained UI element positions from ui_layouts.json."""
+        try:
+            # Try relative to project root
+            candidates = [
+                os.path.join(os.path.dirname(__file__), "..", "..", "backend", "data", "ui_layouts.json"),
+                os.path.join(os.getcwd(), "backend", "data", "ui_layouts.json"),
+            ]
+            for path in candidates:
+                path = os.path.abspath(path)
+                if os.path.exists(path):
+                    with open(path, "r", encoding="utf-8") as f:
+                        self._ui_layouts = json.load(f)
+                    # Remove metadata keys
+                    self._ui_layouts.pop("_description", None)
+                    logger.info("🧠 Loaded UI layouts for %d apps: %s",
+                                len(self._ui_layouts),
+                                ", ".join(self._ui_layouts.keys()))
+                    return
+            logger.info("UI layouts file not found — click_element disabled.")
+        except Exception as e:
+            logger.warning("Failed to load UI layouts: %s", e)
+
+    def _get_layout_context(self, goal: str) -> str:
+        """
+        Return a cheat-sheet of known UI element positions for apps
+        mentioned in the goal. Injected into the vision prompt so the
+        LLM can use click_element directly.
+        """
+        if not self._ui_layouts:
+            return ""
+
+        goal_lc = goal.lower()
+        context_parts = []
+
+        for app_key, layout in self._ui_layouts.items():
+            if app_key in goal_lc:
+                app_name = layout.get("app_name", app_key)
+                elements = layout.get("elements", {})
+                tips = layout.get("tips", [])
+
+                lines = [f"\n== KNOWN UI ELEMENTS for {app_name} =="]
+                lines.append(f"Use click_element {{\"app\": \"{app_key}\", \"element\": \"<name>\"}} to click these:")
+                for name, info in elements.items():
+                    desc = info.get("description", "")
+                    lines.append(f"  - {name}: {desc}")
+
+                if tips:
+                    lines.append("Tips:")
+                    for tip in tips:
+                        lines.append(f"  • {tip}")
+
+                context_parts.append("\n".join(lines))
+
+        return "\n".join(context_parts)
+
+    def _click_element(self, app: str, element: str) -> tuple[bool, str]:
+        """
+        Click a known UI element using pre-trained relative coordinates.
+        Converts relative (0-1) to absolute pixels based on screen size.
+        """
+        if not self._ui_layouts:
+            return False, "No UI layout data loaded."
+
+        layout = self._ui_layouts.get(app.lower())
+        if not layout:
+            return False, f"No layout known for app '{app}'."
+
+        elements = layout.get("elements", {})
+        elem = elements.get(element)
+        if not elem:
+            available = ", ".join(elements.keys())
+            return False, f"Unknown element '{element}' for {app}. Available: {available}"
+
+        w, h = self._get_screen_size()
+        x = int(elem["rx"] * w)
+        y = int(elem["ry"] * h)
+
+        logger.info(
+            "⚡ click_element: %s.%s → (%d, %d) [from rx=%.2f, ry=%.2f on %dx%d]",
+            app, element, x, y, elem["rx"], elem["ry"], w, h
+        )
+
+        if self.adapter:
+            self.adapter.click(x, y)
+            return True, f"click_element: clicked {app}.{element} at ({x},{y})"
+
+        return False, "No adapter configured."
+
     # ------------------------------------------------------------------
     # Provider selection (lazy, with fallback)
     # ------------------------------------------------------------------
@@ -507,6 +623,25 @@ class VisionAgent:
             if not self.adapter:
                 return False, "No adapter configured."
 
+            # ── Windows UI Automation click (most reliable) ────────
+            if action == "click_ui":
+                name = params.get("name", "")
+                ctrl_type = params.get("control_type", None)
+                try:
+                    if self._uia and self._uia.available:
+                        return self._uia.click_by_name(name, ctrl_type)
+                except Exception as e:
+                    logger.warning("click_ui UIA failed (falling back to OCR): %s", e)
+                # Fallback to OCR
+                logger.info("click_ui fallback → click_text")
+                return self._ocr_find_and_click(name)
+
+            # ── Known-element click (fastest: pre-trained positions) ────
+            if action == "click_element":
+                return self._click_element(
+                    params.get("app", ""), params.get("element", "")
+                )
+
             # ── OCR-anchored click (preferred for text targets) ────────
             if action == "click_text":
                 return self._ocr_find_and_click(params.get("text", ""))
@@ -611,7 +746,20 @@ class VisionAgent:
         # INTENT 1: MESSAGING — WhatsApp/Telegram/Teams etc.
         # ════════════════════════════════════════════════════════════════════
         _MSG_APPS = ["whatsapp", "telegram", "signal", "teams", "slack", "discord"]
+        # Fuzzy matching: handle common typos and abbreviations
+        _APP_TYPOS = {
+            "whatsap": "whatsapp", "watsapp": "whatsapp", "watsap": "whatsapp",
+            "whatapp": "whatsapp", "wa ": "whatsapp", "whats app": "whatsapp",
+            "telegra": "telegram", "tg ": "telegram",
+            "disc ": "discord", "disord": "discord",
+            "team ": "teams",
+        }
         matched_msg_app = next((a for a in _MSG_APPS if a in goal_lc), None)
+        if not matched_msg_app:
+            for typo, correct in _APP_TYPOS.items():
+                if typo in goal_lc:
+                    matched_msg_app = correct
+                    break
 
         if matched_msg_app:
             # Parse: contact name + message text
@@ -653,7 +801,80 @@ class VisionAgent:
                 time.sleep(1.5)
                 _rec(f"Opened '{contact_name}' chat/profile.", "press", {"key": "enter"})
 
-            # Vision loop now takes over — it decides whether to message, call, etc.
+            # P4: Detect task intent and execute pre-trained recipe if available
+            #     This completes the task DETERMINISTICALLY without vision loop
+            goal_lc_strip = goal_lc
+            app_layout = self._ui_layouts.get(matched_msg_app, {})
+            task_recipes = app_layout.get("task_recipes", {})
+            elements = app_layout.get("elements", {})
+            screen_w, screen_h = self._get_screen_size()
+
+            # Find matching recipe by checking trigger words against goal
+            matched_recipe = None
+            matched_recipe_name = None
+            # Check video_call before voice_call (video is more specific)
+            recipe_priority = ["video_call", "voice_call", "send_message"]
+            for recipe_name in recipe_priority:
+                recipe = task_recipes.get(recipe_name)
+                if recipe:
+                    triggers = recipe.get("trigger_words", [])
+                    if any(t in goal_lc_strip for t in triggers):
+                        matched_recipe = recipe
+                        matched_recipe_name = recipe_name
+                        break
+
+            if matched_recipe:
+                logger.info(
+                    "🎯 Pre-flight RECIPE '%s': %s (%d steps)",
+                    matched_recipe_name,
+                    matched_recipe.get("description", ""),
+                    len(matched_recipe.get("steps", [])),
+                )
+
+                # Extract message text for send_message recipe
+                msg_text = ""
+                if matched_recipe_name == "send_message" and msg_match:
+                    msg_text = msg_match.group(1).strip()
+
+                for recipe_step in matched_recipe.get("steps", []):
+                    step_action = recipe_step.get("action", "")
+                    step_wait = recipe_step.get("wait", 0.5)
+                    step_desc = recipe_step.get("description", "")
+
+                    if step_action == "click_element":
+                        elem_name = recipe_step.get("element", "")
+                        elem = elements.get(elem_name)
+                        if elem:
+                            x = int(elem["rx"] * screen_w)
+                            y = int(elem["ry"] * screen_h)
+                            logger.info("🎯 Recipe click: %s at (%d,%d)", elem_name, x, y)
+                            self.adapter.click(x, y)
+                            time.sleep(step_wait)
+                            _rec(step_desc, "click", {"x": x, "y": y})
+                        else:
+                            logger.warning("Recipe element '%s' not found in layout", elem_name)
+
+                    elif step_action == "type_message":
+                        if msg_text:
+                            logger.info("🎯 Recipe type: '%s'", msg_text[:30])
+                            self.adapter.type_text(msg_text)
+                            time.sleep(step_wait)
+                            _rec(f"Typed message: '{msg_text[:30]}'", "type", {"text": msg_text})
+                        else:
+                            logger.warning("No message text found for type_message step")
+
+                    elif step_action == "press_key":
+                        key = recipe_step.get("key", "enter")
+                        logger.info("🎯 Recipe press: %s", key)
+                        self.adapter.press_key(key)
+                        time.sleep(step_wait)
+                        _rec(step_desc, "press", {"key": key})
+
+                logger.info("✅ Pre-flight recipe '%s' completed", matched_recipe_name)
+                return pre_steps
+
+            # No recipe matched — vision loop will take over
+            logger.info("No recipe matched, vision loop will handle the rest")
             return pre_steps
 
 
@@ -756,6 +977,17 @@ class VisionAgent:
         logger.info("🚀 VisionAgent starting. Goal: %s", goal)
         result = VisionResult(goal=goal, success=False)
 
+        # ── Initialize COM on this thread (required for pywinauto UIA) ─────
+        # VisionAgent.run() is called via run_in_executor which spawns a new
+        # thread pool thread where COM is NOT initialized.
+        try:
+            import pythoncom
+            pythoncom.CoInitialize()
+        except Exception:
+            pass  # non-fatal — UIA just won't work, OCR still will
+
+        _no_change_count: int = 0  # consecutive actions with no screen change
+
         try:
             provider = self._get_provider()
             result.provider_used = provider.name
@@ -774,6 +1006,19 @@ class VisionAgent:
         _last_screenshot_raw: str = ""  # raw screenshot (no grid) for change detection
         _screen_changed: bool = True    # did the screen change after last action?
 
+        # ── Recall lessons from past runs ────────────────────────────────
+        _detected_app = ""
+        _MSG_APPS_RUN = ["whatsapp", "telegram", "signal", "teams", "slack", "discord"]
+        _ALL_KNOWN_APPS = list(self._ui_layouts.keys()) if self._ui_layouts else []
+        for _a in (_MSG_APPS_RUN + _ALL_KNOWN_APPS):
+            if _a in goal.lower():
+                _detected_app = _a
+                break
+
+        past_lessons = self._memory.recall(goal)
+        if past_lessons:
+            logger.info("📚 Recalled %d chars of lessons from past runs", len(past_lessons))
+
         for step_num in range(1, self.max_steps + 1):
             logger.info("👁️  Step %d/%d", step_num, self.max_steps)
 
@@ -791,6 +1036,26 @@ class VisionAgent:
                 logger.info("📝 OCR: %d chars visible text extracted", len(ocr_text))
 
             # 2. Ask vision LLM what to do (with OCR context + change feedback)
+            # 1c. Live UI elements via Windows Accessibility API (pywinauto)
+            try:
+                if self._uia and self._uia.available:
+                    uia_context = self._uia.get_element_context()
+                    if uia_context:
+                        ocr_text = (ocr_text or "") + "\n" + uia_context
+            except Exception as e:
+                logger.debug("UIA element scan skipped (non-fatal): %s", e)
+                self._uia = None  # disable for rest of this run
+
+            # 1d. Inject known UI layout context (pre-trained element positions)
+            layout_ctx = self._get_layout_context(goal)
+            if layout_ctx:
+                ocr_text = (ocr_text or "") + "\n" + layout_ctx
+
+            # 1d. Inject lessons from past runs
+            if past_lessons:
+                ocr_text = (ocr_text or "") + "\n" + past_lessons
+
+
             screen_size = self._get_screen_size()
             try:
                 decision = provider.decide(
@@ -847,6 +1112,12 @@ class VisionAgent:
 
             STUCK_THRESHOLD = 2  # after N identical actions → escape
 
+            # ── Screenshot throttle: NEVER allow 2 screenshots in a row ──────
+            if action == "screenshot" and _last_action_sig.startswith("screenshot:"):
+                logger.info("🚫 Blocking consecutive screenshot — forcing action")
+                action = "screenshot"  # will be overridden below
+                _consecutive_same = STUCK_THRESHOLD  # trigger escape immediately
+
             if _consecutive_same >= STUCK_THRESHOLD and action != "done":
                 logger.warning(
                     "⚠️ Stuck on '%s' x%d — choosing escape strategy.",
@@ -855,14 +1126,14 @@ class VisionAgent:
                 _consecutive_same = 0
                 _last_action_sig = ""
 
-                # ── Strategy A: screenshot loop → force the model to act ──────
+                # ── Strategy A: screenshot loop → FORCE a concrete action ───────
                 if action == "screenshot":
-                    logger.info("🎯 Escape A: Injecting MUST_ACT hint.")
+                    logger.info("🎯 Escape A: Forcing action (no more screenshots).")
                     hint = (
-                        "You have taken too many screenshots without acting. "
-                        "You MUST take a concrete action NOW (click, type, or press). "
-                        "Do NOT use 'screenshot' again — pick the most likely next action "
-                        "based on what you believe is on screen."
+                        "STOP TAKING SCREENSHOTS. You MUST take a concrete action NOW. "
+                        "Choose click_ui, click_text, click, type, or press. "
+                        "Do NOT return screenshot. If you see UI elements listed, use click_ui. "
+                        "If you see text on screen, use click_text. ACT NOW."
                     )
                     try:
                         screen_size2 = self._get_screen_size()
@@ -876,6 +1147,27 @@ class VisionAgent:
                         params  = decision.get("params", {})
                         thought = decision.get("thought", "")
                         is_done = decision.get("done", False) or action == "done"
+
+                        # If LLM STILL returns screenshot, force click_text on most prominent OCR text
+                        if action == "screenshot":
+                            logger.info("🚨 LLM refused to act — auto-clicking first OCR text")
+                            if ocr_text:
+                                # Pick first meaningful word from OCR
+                                words = [w.strip() for w in ocr_text.split() if len(w.strip()) > 3]
+                                if words:
+                                    target_word = words[0]
+                                    action = "click_text"
+                                    params = {"text": target_word}
+                                    thought = f"Forced action: clicking OCR text '{target_word}'"
+                                else:
+                                    action = "press"
+                                    params = {"key": "tab"}
+                                    thought = "Forced action: pressing Tab to move focus"
+                            else:
+                                action = "press"
+                                params = {"key": "tab"}
+                                thought = "Forced action: pressing Tab to move focus"
+
                         logger.info("🎯 Overridden action: %s %s", action, params)
                     except Exception as e_hint:
                         logger.warning("Hint-override failed: %s", e_hint)
@@ -1041,7 +1333,15 @@ class VisionAgent:
                         "✔ changed" if _screen_changed else "✖ NO change"
                     )
                     if not _screen_changed:
+                        _no_change_count += 1
                         message += " [WARNING: screen did not change]"
+                        if _no_change_count >= 2:
+                            ocr_text = (ocr_text or "") + (
+                                f"\n\n\u26a0\ufe0f CRITICAL: Last {_no_change_count} actions had NO EFFECT. "
+                                f"Coordinate clicks are WRONG. Use click_ui or click_text instead."
+                            )
+                    else:
+                        _no_change_count = 0
                 except Exception:
                     pass  # if comparison fails, assume it changed
 
@@ -1069,6 +1369,8 @@ class VisionAgent:
                 result.success = True
                 result.total_steps = step_num
                 result.steps = steps
+                # Learn from this successful run
+                self._memory.learn(goal, steps, success=True, app=_detected_app)
                 return result
 
             # 7. Pause between steps (let UI settle before next screenshot)
@@ -1080,6 +1382,8 @@ class VisionAgent:
         if not result.error:
             result.error = f"Reached max steps ({self.max_steps}) without completing goal."
         logger.warning("⚠️  VisionAgent ended: %s", result.error)
+        # Learn from this failed run too
+        self._memory.learn(goal, steps, success=False, app=_detected_app)
         return result
 
     # ------------------------------------------------------------------
