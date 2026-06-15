@@ -2,7 +2,7 @@
 
 <img src="electron/renderer/aria_logo.png" alt="Aria Logo" width="220" height="220">
 
-# A R I A
+# N E O
 
 ### Your Intelligent Desktop AI Assistant
 
