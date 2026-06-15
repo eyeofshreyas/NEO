@@ -17,7 +17,7 @@
 
 ---
 
-## ✨ What Makes Aria Different
+## ✨ What Makes NEO Different
 
 Aria isn't a chatbot — it's a **computer-use AI agent** that can see your screen, understand what's on it, and take actions to accomplish goals. Think Claude Computer Use, but local-first and deeply integrated with your desktop.
 
